@@ -23,7 +23,10 @@ continue to reject it. Thanks to @ajscalers for the regression coverage in
 [PR #548](https://github.com/metrum-ai/bench-cli/pull/548), included in
 [the fix for #549](https://github.com/metrum-ai/bench-cli/pull/550).
 
-This release also updates dependencies. It tracks 66 run-summary quantities,
+The patch also updates CLI argument parsing and schema validation dependencies
+(`clap` 4.6.10 and `jsonschema` 0.61.2), along with the documentation build tools.
+
+The CLI tracks 66 run-summary quantities,
 14 per endpoint and 74 per strategic point. The request schemas expose 27
 numeric fields in `request.v5` and 15 in the `telemetry.v3` request row.
 
