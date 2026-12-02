@@ -1196,21 +1196,18 @@ fn spawn_one_request(
             },
             Err(err) => (Err(err), ModalitySample::default()),
         };
+        let nonstream_answer = if !streaming && kind.chat_like() {
+            result.as_ref().ok().map(|value| {
+                stream_output_error = metrum_ai_bench::chat_stream::response_output_error(value);
+                stream_output_error.is_none()
+            })
+        } else {
+            None
+        };
         let reasoning_truncated = matches!(
             stream_output_error,
             Some(metrum_ai_bench::error::RequestError::ReasoningTruncated)
         );
-        let nonstream_answer = if !streaming && kind.chat_like() {
-            result
-                .as_ref()
-                .ok()
-                .map(metrum_ai_bench::chat_stream::response_has_visible_output)
-        } else {
-            None
-        };
-        if nonstream_answer == Some(false) {
-            stream_output_error = Some(metrum_ai_bench::error::RequestError::NoOutputToken);
-        }
         let answer_completed = if stream_completed {
             Some(stream_ttft_s.is_some())
         } else {
@@ -1958,7 +1955,11 @@ async fn main() -> Result<()> {
                     successes: measured.iter().filter(|r| r.success).count(),
                     missing_successes: measured
                         .iter()
-                        .filter(|r| r.success && r.ttft_s.is_none())
+                        .filter(|r| {
+                            r.success
+                                && r.ttft_s.is_none()
+                                && r.outcome.as_deref() != Some("reasoning_truncated")
+                        })
                         .count(),
                     no_answer: measured.iter().copied().filter(is_no_answer).count(),
                     unresolved_no_answer: measured

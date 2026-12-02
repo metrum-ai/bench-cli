@@ -127,7 +127,7 @@ func (h *Handler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		h.serveChatStream(w, model, maxTokens, promptTokens, includeUsage)
 		return
 	}
-	serveChatNonStream(w, model, promptTokens, maxTokens, h.Cfg.ReasoningTokens)
+	serveChatNonStream(w, model, promptTokens, maxTokens, h.Cfg.ReasoningTokens, h.Cfg.ReasoningOnly && !h.Cfg.RoleOnly)
 }
 
 // Completions handles POST /v1/completions (legacy text completions).
@@ -334,18 +334,25 @@ func (h *Handler) serveReasoningOnlyStream(sw *sse.Writer, id string, created in
 	_ = sw.Done()
 }
 
-func serveChatNonStream(w http.ResponseWriter, model string, promptTokens, completionTokens, reasoningTokens int) {
+func serveChatNonStream(w http.ResponseWriter, model string, promptTokens, completionTokens, reasoningTokens int, reasoningOnly bool) {
 	if promptTokens == 0 {
 		promptTokens = 1
 	}
-	msg := message{Role: "assistant", Content: "Hello."}
+	content := "Hello."
+	msg := message{Role: "assistant", Content: &content}
+	finish := "stop"
+	if reasoningOnly {
+		reasoningTokens, completionTokens = completionTokens, 0
+		msg.Content = nil
+		finish = "length"
+	}
 	if reasoningTokens > 0 {
 		msg.ReasoningContent = "think"
 	}
 	writeJSON(w, http.StatusOK, chatCompletionResponse{
 		ID: "chatcmpl-dummy", Object: "chat.completion", Created: time.Now().Unix(), Model: model,
 		Choices: []choice{{
-			Index: 0, Message: msg, FinishReason: "stop",
+			Index: 0, Message: msg, FinishReason: finish,
 		}},
 		Usage: *withReasoning(&usage{
 			PromptTokens: promptTokens, CompletionTokens: completionTokens,

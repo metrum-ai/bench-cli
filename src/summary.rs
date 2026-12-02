@@ -747,7 +747,9 @@ impl RunSummary {
             if r.ttft_visible_answer_s.is_some() {
                 coverage.visible += 1;
             }
-            if r.first_reasoning_s.is_some() && r.ttft_visible_answer_s.is_none() {
+            if r.outcome.as_deref() == Some("reasoning_truncated")
+                || (r.first_reasoning_s.is_some() && r.ttft_visible_answer_s.is_none())
+            {
                 coverage.reasoning_only += 1;
             }
             if r.outcome.as_deref() == Some("reasoning_truncated")

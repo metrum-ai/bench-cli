@@ -122,6 +122,10 @@ pub fn choice_has_reasoning_token(choice: &Value) -> bool {
     let Some(delta) = choice.get("delta") else {
         return false;
     };
+    message_has_reasoning(delta)
+}
+
+pub(crate) fn message_has_reasoning(delta: &Value) -> bool {
     ["reasoning_content", "reasoning"].iter().any(|k| {
         delta
             .get(*k)

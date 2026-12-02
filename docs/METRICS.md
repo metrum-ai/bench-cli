@@ -379,9 +379,11 @@ Workload section. This page focuses on measured fields.
 - **TTFT**: first nonempty reasoning or visible output delta minus send;
   role, usage and finish frames do not count. Includes connection setup, TLS
   and queueing. `ttft_visible_answer_s` separately records the first visible
-  delta. Non-streaming responses do not have token TTFT. A reasoning-only
-  `length` finish is `reasoning_truncated`, non-failing by default but not an
-  answer. Strict mode and `--ci-safety` reject it. Other no-answer streams
+  delta. Non-streaming responses have no token TTFT. In either mode, an
+  unanswered choice ending in `length` is `reasoning_truncated` if
+  `reasoning_content` or `reasoning` contains text, or usage reports a
+  positive reasoning-token count. It counts as a success by default and as
+  an error with `--strict-reasoning-truncation` or `--ci-safety`. Other empty replies
   remain errors. `--ttft-fallback first-token` is a deprecated redundant
   alias; `--allow-missing-ttft` only relaxes the missing-TTFT audit. Explicit
   first-byte inference is labelled HTTP timing, never a token.
@@ -392,7 +394,7 @@ Workload section. This page focuses on measured fields.
   even when no visible delta arrived. Both are absent as samples when no such
   delta arrived. Streaming measurement uses choice index 0.
 - **Coverage**: `ttft_coverage` counts measured non-warmup requests, visible
-  observations, reasoning-only streams, truncated outcomes, no-token errors,
+  observations, reasoning-only replies, truncated outcomes, no-token errors,
   missing visible times, and source counts. The source counts partition
   measured requests; reasoning-only and truncated counts overlap. Fallback
   times on failed requests have a separate `fallback_ttft_s` distribution;
@@ -400,7 +402,7 @@ Workload section. This page focuses on measured fields.
   when strict mode classifies them as failures.
 - **Observed usage**: `observed_reasoning_tokens` and
   `observed_visible_completion_tokens` distributions/totals include measured
-  no-answer streams with server-reported usage. Usage received before a stream
+  no-answer responses with server-reported usage. Usage received before a stream
   error is retained on the failed record; incomplete coverage keeps aggregate
   token rates null. Completion-token throughput includes reasoning, not just visible output;
   the separately named legacy rate uses the prior success cohort and window.
