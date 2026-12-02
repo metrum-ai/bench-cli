@@ -701,7 +701,9 @@ pub fn summarize_stage_with_options(
         if record.ttft_visible_answer_s.is_some() {
             coverage.visible += 1;
         }
-        if record.first_reasoning_s.is_some() && record.ttft_visible_answer_s.is_none() {
+        if record.outcome.as_deref() == Some("reasoning_truncated")
+            || (record.first_reasoning_s.is_some() && record.ttft_visible_answer_s.is_none())
+        {
             coverage.reasoning_only += 1;
         }
         if record.outcome.as_deref() == Some("reasoning_truncated")

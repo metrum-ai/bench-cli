@@ -13,17 +13,7 @@ use std::time::{Duration, Instant};
 /// Whether the selected non-streaming choice contains visible text or tool output.
 /// This does not imply a first-token timestamp was observed.
 pub fn response_has_visible_output(response: &serde_json::Value) -> bool {
-    let Some(choices) = response
-        .get("choices")
-        .and_then(serde_json::Value::as_array)
-    else {
-        return false;
-    };
-    let Some(choice) = choices
-        .iter()
-        .find(|c| c.get("index").and_then(serde_json::Value::as_u64) == Some(0))
-        .or_else(|| choices.first().filter(|c| c.get("index").is_none()))
-    else {
+    let Some(choice) = selected_choice(response) else {
         return false;
     };
     let nonempty = |value: &serde_json::Value| value.as_str().is_some_and(|s| !s.is_empty());
@@ -73,17 +63,54 @@ pub struct ChatStreamResult {
     pub trace: Option<Vec<StreamEventTrace>>,
 }
 
+fn selected_choice(response: &serde_json::Value) -> Option<&serde_json::Value> {
+    let choices = response.get("choices")?.as_array()?;
+    choices
+        .iter()
+        .find(|c| c["index"].as_u64() == Some(0))
+        .or_else(|| choices.first().filter(|c| c.get("index").is_none()))
+}
+
+pub fn response_finish_reason(response: &serde_json::Value) -> Option<&str> {
+    selected_choice(response).and_then(crate::sse::choice_finish_reason)
+}
+
+pub fn response_output_error(response: &serde_json::Value) -> Option<RequestError> {
+    let reasoning = selected_choice(response)
+        .and_then(|c| c.get("message"))
+        .is_some_and(crate::sse::message_has_reasoning);
+    classify_output(
+        response_has_visible_output(response),
+        response_finish_reason(response),
+        reasoning,
+        crate::usage::reasoning_tokens(&response["usage"]),
+    )
+}
+
+fn classify_output(
+    answered: bool,
+    finish: Option<&str>,
+    reasoning: bool,
+    tokens: Option<u64>,
+) -> Option<RequestError> {
+    if answered {
+        None
+    } else if finish == Some("length") && (reasoning || tokens.unwrap_or_default() > 0) {
+        Some(RequestError::ReasoningTruncated)
+    } else {
+        Some(RequestError::NoOutputToken)
+    }
+}
+
 impl ChatStreamResult {
     /// Classify a completed stream independently of the TTFT fallback policy.
     pub fn output_error(&self) -> Option<RequestError> {
-        if self.ttft.is_some() {
-            None
-        } else if self.first_reasoning.is_some() && self.finish_reason.as_deref() == Some("length")
-        {
-            Some(RequestError::ReasoningTruncated)
-        } else {
-            Some(RequestError::NoOutputToken)
-        }
+        classify_output(
+            self.ttft.is_some(),
+            self.finish_reason.as_deref(),
+            self.first_reasoning.is_some(),
+            self.reasoning_tokens,
+        )
     }
 }
 
@@ -443,11 +470,83 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
+    #[test]
+    fn nonstream_reasoning_only_length_finish_is_reasoning_truncated() {
+        let reasoning_only = |key: &str, finish: &str| json!({"choices":[{"index":0,"finish_reason":finish,"message":{"content":null,key:"think"}}]});
+        for key in ["reasoning", "reasoning_content"] {
+            assert_eq!(
+                response_output_error(&reasoning_only(key, "length")),
+                Some(RequestError::ReasoningTruncated)
+            );
+            assert_eq!(
+                response_output_error(&reasoning_only(key, "stop")),
+                Some(RequestError::NoOutputToken)
+            );
+        }
+        assert_eq!(
+            response_output_error(
+                &json!({"choices":[{"index":0,"finish_reason":"length","message":{"content":""}}]})
+            ),
+            Some(RequestError::NoOutputToken)
+        );
+        assert_eq!(
+            response_output_error(
+                &json!({"choices":[{"index":0,"finish_reason":"length","message":{"content":"a","reasoning":"think"}}]})
+            ),
+            None
+        );
+    }
+
     fn event(consumer: &mut Consumer, value: Value, ms: u64) -> Result<(), RequestError> {
         consumer.feed(
             format!("data: {value}\n\n").as_bytes(),
             Duration::from_millis(ms),
         )
+    }
+
+    #[test]
+    fn nonstream_reasoning_evidence_and_finish_reason() {
+        for (message, tokens, finish, expected) in [
+            (
+                json!({"reasoning":"think"}),
+                0,
+                "length",
+                Some(RequestError::ReasoningTruncated),
+            ),
+            (
+                json!({"reasoning_content":"think"}),
+                0,
+                "length",
+                Some(RequestError::ReasoningTruncated),
+            ),
+            (
+                json!({"content":null}),
+                1,
+                "length",
+                Some(RequestError::ReasoningTruncated),
+            ),
+            (json!({}), 0, "length", Some(RequestError::NoOutputToken)),
+            (
+                json!({"reasoning":"think"}),
+                1,
+                "stop",
+                Some(RequestError::NoOutputToken),
+            ),
+            (json!({"content":"answer"}), 1, "length", None),
+        ] {
+            let response = json!({"choices":[{"message":message,"finish_reason":finish}],
+                "usage":{"completion_tokens_details":{"reasoning_tokens":tokens}}});
+            assert_eq!(response_output_error(&response), expected);
+            let mut consumer = Consumer::default();
+            event(&mut consumer,json!({"choices":[{"delta":message,"finish_reason":finish}],"usage":response["usage"]}),10).unwrap();
+            assert_eq!(
+                consumer
+                    .finish(Duration::from_millis(20), true)
+                    .unwrap()
+                    .output_error(),
+                expected
+            );
+        }
     }
 
     #[test]

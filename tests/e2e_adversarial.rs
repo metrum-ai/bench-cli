@@ -252,6 +252,36 @@ fn reasoning_only_outcome_and_strict_mode_matrix() {
     }
 }
 
+#[test]
+fn nonstream_reasoning_truncation_preserves_policy_without_token_clocks() {
+    let dummy = spawn_dummy(&["-reasoning-only"]).expect("catalog requires dummy-model-server");
+    for (flags, strict) in [
+        (&[][..], false),
+        (&["--fail-on-error"][..], false),
+        (&["--strict-reasoning-truncation"][..], true),
+        (&["--ci-safety"][..], true),
+    ] {
+        let f = fixture();
+        let mut args = llm_args(&f, &dummy.url("/v1/chat/completions"), 2, flags);
+        args.retain(|flag| flag != "--streaming");
+        let status = Command::new(llm_bin()).args(args).status().unwrap();
+        assert_eq!(status.success(), !strict);
+        for record in request_records(&f.data_log) {
+            assert_eq!(record["outcome"], "reasoning_truncated");
+            assert_eq!(record["finish_reason"], "length");
+            assert_eq!(record["answer_completed"], false);
+            assert_eq!(record["error"].is_null(), !strict);
+            assert!(record["ttft_s"].is_null());
+            assert!(record["first_reasoning_s"].is_null());
+        }
+        let summary = summary_record(&f.data_log).unwrap();
+        assert_eq!(summary["answered_requests"], 0);
+        assert_eq!(summary["goodput"]["count"], 0);
+        assert_eq!(summary["ttft_coverage"]["reasoning_truncated"], 2);
+        assert_eq!(summary["ttft_coverage"]["reasoning_only"], 2);
+    }
+}
+
 /// First-any TTFT includes reasoning; visible-answer timing remains separate.
 #[test]
 fn reasoning_deltas_are_separated_from_ttft() {

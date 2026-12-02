@@ -211,6 +211,9 @@ fn vlm_reasoning_truncation_strict_exit_matrix() {
         .expect("catalog certification requires the dummy-model-server");
     let url = dummy.url("/v1/chat/completions");
     for (flags, strict) in [
+        (&[][..], false),
+        (&["--ci-safety"][..], true),
+        (&["--strict-reasoning-truncation"][..], true),
         (&["--streaming"][..], false),
         (&["--streaming", "--fail-on-error"][..], false),
         (&["--streaming", "--strict-reasoning-truncation"][..], true),

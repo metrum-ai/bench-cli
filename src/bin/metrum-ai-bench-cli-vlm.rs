@@ -319,7 +319,6 @@ async fn make_request(
         Option<String>,
         bool,
         (bool, bool),
-        Option<bool>,
     ),
     Box<dyn Error + Send + Sync>,
 > {
@@ -394,7 +393,6 @@ async fn make_request(
                 stream.prompt_tokens_present,
                 stream.completion_tokens_present,
             ),
-            None,
         ));
     }
 
@@ -450,13 +448,10 @@ async fn make_request(
         Vec::new(),
         completion_text,
         reasoning_tokens,
-        None,
-        None,
+        metrum_ai_bench::chat_stream::response_output_error(&json_resp),
+        metrum_ai_bench::chat_stream::response_finish_reason(&json_resp).map(str::to_owned),
         usage_complete,
         metrum_ai_bench::chat_stream::usage_presence(usage),
-        Some(metrum_ai_bench::chat_stream::response_has_visible_output(
-            &json_resp,
-        )),
     ))
 }
 
@@ -1371,7 +1366,6 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
                     finish_reason,
                     usage_complete,
                     usage_presence,
-                    nonstream_answer_completed,
                 )) => {
                     let completed_at =
                         metrum_ai_bench::runner::completed_at_from_start(started_at, response_time);
@@ -1409,11 +1403,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
                     if record_schedule {
                         rec = rec.with_schedule(scheduled_delay, queue_delay);
                     }
-                    if streaming {
-                        rec = rec.with_chat_outcome(output_error, strict_reasoning);
-                    } else if let Some(answered) = nonstream_answer_completed {
-                        rec = rec.with_nonstream_chat_outcome(answered);
-                    }
+                    rec = rec.with_chat_outcome(output_error, strict_reasoning);
                     rec.finish_reason = finish_reason;
                     rec = rec.with_http_trace(http_trace);
                     rec.tokenized_prompt_tokens = tokenized_prompt_tokens;

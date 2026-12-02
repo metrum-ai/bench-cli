@@ -260,7 +260,11 @@ pub fn audit_chat_request_records(
         successes: rows.iter().filter(|r| r.is_success()).count(),
         missing_successes: rows
             .iter()
-            .filter(|r| r.is_success() && r.ttft_s.is_none())
+            .filter(|r| {
+                r.is_success()
+                    && r.ttft_s.is_none()
+                    && r.outcome.as_deref() != Some("reasoning_truncated")
+            })
             .count(),
         no_answer: rows.iter().copied().filter(no_answer).count(),
         unresolved_no_answer: rows
