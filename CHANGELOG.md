@@ -15,7 +15,7 @@
 - Updated the CI actions `taiki-e/install-action` to 2.90.8 and
   `sigstore/cosign-installer` to 4.1.4.
 - Updated the documentation build dependencies `cross-spawn` to 7.1.2,
-  `http-proxy-middleware` to 2.0.12, `terser` to 5.51.4 and `ws` to 8.23.1.
+  `http-proxy-middleware` to 2.0.12, `terser` to 5.51.4 and the two `ws` versions to 7.5.14 and 8.23.1.
 
 - Metrum AI: cancel superseded PR workflows while preserving active and queued
   non-PR evidence with unique run-ID groups, including the self-hosted job.
