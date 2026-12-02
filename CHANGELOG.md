@@ -4,8 +4,12 @@
 
 ## Unreleased
 
+## [1.8.2]
+
 - Classify reasoning-only length truncation consistently in streaming and non-streaming chat benchmarks.
   This includes regression tests and dependency fixes from [PR #548](https://github.com/metrum-ai/bench-cli/pull/548) by @ajscalers.
+
+- Updated the Rust logging dependency (`log`) to 0.4.35.
 
 - Metrum AI: cancel superseded PR workflows while preserving active and queued
   non-PR evidence with unique run-ID groups, including the self-hosted job.
