@@ -17,6 +17,7 @@ yanked = "deny"
 # features enabled; track RUSTSEC-2024-0436 until upstream removes it.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste unmaintained; pulled in by tokenizers only" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no patched release exists, track until a maintained replacement is chosen" },
 ]
 
 [bans]

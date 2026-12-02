@@ -323,6 +323,11 @@ impl RequestRecord {
     /// Record a completed chat response independently of strict error policy.
     pub fn with_chat_outcome(mut self, error: Option<RequestError>, strict: bool) -> Self {
         self.answer_completed = Some(error.is_none());
+        self.apply_chat_outcome(error, strict);
+        self.with_phase_metrics()
+    }
+
+    fn apply_chat_outcome(&mut self, error: Option<RequestError>, strict: bool) {
         self.outcome = Some(
             match &error {
                 Some(RequestError::ReasoningTruncated) => "reasoning_truncated",
@@ -336,7 +341,6 @@ impl RequestRecord {
             Some(RequestError::ReasoningTruncated) if !strict => None,
             other => other,
         };
-        self.with_phase_metrics()
     }
 
     /// Record a non-streaming answer without fabricating a first-token clock.

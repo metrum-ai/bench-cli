@@ -470,6 +470,33 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
+    #[test]
+    fn nonstream_reasoning_only_length_finish_is_reasoning_truncated() {
+        let reasoning_only = |key: &str, finish: &str| json!({"choices":[{"index":0,"finish_reason":finish,"message":{"content":null,key:"think"}}]});
+        for key in ["reasoning", "reasoning_content"] {
+            assert_eq!(
+                response_output_error(&reasoning_only(key, "length")),
+                Some(RequestError::ReasoningTruncated)
+            );
+            assert_eq!(
+                response_output_error(&reasoning_only(key, "stop")),
+                Some(RequestError::NoOutputToken)
+            );
+        }
+        assert_eq!(
+            response_output_error(
+                &json!({"choices":[{"index":0,"finish_reason":"length","message":{"content":""}}]})
+            ),
+            Some(RequestError::NoOutputToken)
+        );
+        assert_eq!(
+            response_output_error(
+                &json!({"choices":[{"index":0,"finish_reason":"length","message":{"content":"a","reasoning":"think"}}]})
+            ),
+            None
+        );
+    }
+
     fn event(consumer: &mut Consumer, value: Value, ms: u64) -> Result<(), RequestError> {
         consumer.feed(
             format!("data: {value}\n\n").as_bytes(),
