@@ -4,8 +4,19 @@
 
 ## Unreleased
 
+## [1.8.2]
+
 - Classify reasoning-only length truncation consistently in streaming and non-streaming chat benchmarks.
   This includes regression tests and dependency fixes from [PR #548](https://github.com/metrum-ai/bench-cli/pull/548) by @ajscalers.
+
+- Updated Rust dependencies: `clap` 4.6.10, `crc32fast` 1.5.6, `flate2` 1.1.11,
+  `jsonschema` 0.61.2, `log` 0.4.35, `rand` 0.10.4, `regex` 1.13.2,
+  `serde-saphyr` 2.2.0 and `uuid` 1.29.3.
+- Updated `pin-project-lite` from the yanked 0.2.17 release to 0.2.19.
+- Updated the CI actions `taiki-e/install-action` to 2.90.8 and
+  `sigstore/cosign-installer` to 4.1.4.
+- Updated the documentation build dependencies `cross-spawn` to 7.1.2,
+  `http-proxy-middleware` to 2.0.12, `terser` to 5.51.4 and the two `ws` versions to 7.5.14 and 8.23.1.
 
 - Metrum AI: cancel superseded PR workflows while preserving active and queued
   non-PR evidence with unique run-ID groups, including the self-hosted job.

@@ -13,6 +13,25 @@ in the repository `CHANGELOG.md`.
 
 ---
 
+## Metrum AI Bench CLI 1.8.2
+
+A non-streaming chat response can reach its output limit during reasoning,
+before producing visible answer text. The LLM, VLM and strategic benchmarks
+now classify that response as `reasoning_truncated`, matching streaming chat.
+It counts as unanswered for useful goodput. Strict mode and `--ci-safety`
+continue to reject it. Thanks to @ajscalers for the regression coverage in
+[PR #548](https://github.com/metrum-ai/bench-cli/pull/548), included in
+[the fix for #549](https://github.com/metrum-ai/bench-cli/pull/550).
+
+The patch also updates CLI argument parsing and schema validation dependencies
+(`clap` 4.6.10 and `jsonschema` 0.61.2), along with the documentation build tools.
+
+The CLI tracks 66 run-summary quantities,
+14 per endpoint and 74 per strategic point. The request schemas expose 27
+numeric fields in `request.v5` and 15 in the `telemetry.v3` request row.
+
+---
+
 ## Metrum AI Bench CLI 1.8.1
 
 This patch corrects KV occupancy metric aliases and library first-any TTFT
