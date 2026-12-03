@@ -37,7 +37,7 @@ def main():
     versions = {'server_image': args.image, 'model': args.model, 'model_revision': args.revision,
                 'candidate_binary_sha256': manifest_tool.sha256_file(args.candidate),
                 'baseline_binary_sha256': manifest_tool.sha256_file(args.baseline),
-                'manifest_sha256': manifest_tool.sha256_file(args.manifest), 'baseline_release': 'v1.7.2'}
+                'manifest_sha256': manifest_tool.sha256_file(args.manifest), 'baseline_release': perf_baseline.RELEASE_TAG}
     observed, perf_pass, telemetry_pass = {}, False, False
     try:
         manifest, config = manifest_tool.load_manifest(args.manifest, 'P1', args.candidate, args.baseline,

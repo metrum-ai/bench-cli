@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
-"""Pin and verify the approved v1.7.2 Linux release baseline, offline."""
+"""Pin and verify the approved previous Linux release baseline, offline."""
 import hashlib
 import platform
 import tarfile
@@ -8,22 +8,23 @@ from pathlib import Path
 
 from manifest_tool import sha256_file
 
+RELEASE_TAG = 'v1.8.1'
 RELEASE = {
-    'x86_64': ('fa093e3c878a50c2ebaad590946f88ad0bff2488d5fe90c57a14acf5b844676d',
-               '7dba0b42b22f246814b42874f42fd808420a38b23724d7c357488abfa61b165f'),
-    'aarch64': ('e76c85ebe96ea63bf33116ed586a23c9a888c3cb5769b52034604e5cadf8cc93',
-                '650403310082ccdf215dca468c3a41beed0cbd38be726c62ae1ec918ff8c76db'),
+    'x86_64': ('45da4902ea9a15f1c87b714772de7f89dd048296445e5df22828733e34f90499',
+               '488773017b3d785e604fb684170d52ad7e8cc8b654dfb86923fe9f91030fb0ca'),
+    'aarch64': ('11e3882ee921e0e30c5d73c3f26ce575fbbc0a0e7182cdb413fb8d79273c7b4f',
+                'dd401aab6cc9fdba5f7f66c6997aab88e8e67cb0506529545207f9e5802cea34'),
 }
 
 
 def verify(archive, binary):
     arch = platform.machine()
     if arch not in RELEASE:
-        raise ValueError('no pinned v1.7.2 release for this CPU architecture')
+        raise ValueError(f'no pinned {RELEASE_TAG} release for this CPU architecture')
     archive_hash, binary_hash = RELEASE[arch]
     if sha256_file(archive) != archive_hash or sha256_file(binary) != binary_hash:
-        raise ValueError('v1.7.2 release archive or binary hash mismatch')
-    member_name = f'metrum-ai-bench-cli-v1.7.2-{arch}-unknown-linux-gnu/bin/metrum-ai-bench-cli-llm'
+        raise ValueError(f'{RELEASE_TAG} release archive or binary hash mismatch')
+    member_name = f'metrum-ai-bench-cli-{RELEASE_TAG}-{arch}-unknown-linux-gnu/bin/metrum-ai-bench-cli-llm'
     with tarfile.open(Path(archive), 'r:gz') as tar:
         members = [member for member in tar.getmembers() if member.name == member_name]
         if len(members) != 1 or not members[0].isfile():
@@ -37,4 +38,4 @@ def verify(archive, binary):
                 digest.update(chunk)
         if digest.hexdigest() != binary_hash:
             raise ValueError('baseline binary is not the verified release asset member')
-    return {'release': 'v1.7.2', 'architecture': arch, 'asset_sha256': archive_hash, 'binary_sha256': binary_hash}
+    return {'release': RELEASE_TAG, 'architecture': arch, 'asset_sha256': archive_hash, 'binary_sha256': binary_hash}

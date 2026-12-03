@@ -57,7 +57,7 @@ def bundle(root, lane, model, revision, manifest_hash, candidate_hash, baseline_
     record = {'ID': case, 'result': 'PASS', 'candidate_sha': 'a' * 40, 'gpu_class': gpu, 'driver': 'fixture-driver',
               'evidence_paths': ['evidence/cleanup-verified.json'],
               'versions': {'manifest_sha256': manifest_hash, 'candidate_binary_sha256': candidate_hash,
-                           'baseline_binary_sha256': baseline_hash, 'baseline_release': 'v1.7.2',
+                           'baseline_binary_sha256': baseline_hash, 'baseline_release': 'v1.8.1',
                            'model': model, 'model_revision': revision, 'server_image': 'image'}}
     (root / 'results' / f'{case}.json').write_text(json.dumps(record))
 

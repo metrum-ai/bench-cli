@@ -13,6 +13,7 @@ import shutil
 import sys
 
 import manifest_tool
+import perf_baseline
 import perf_evidence_checks
 import perf_legacy_oracle
 import result_writer
@@ -29,7 +30,7 @@ def compare_bundle(root, case, lane, model_tag, manifest, manifest_hash, candida
         raise ValueError(f'{case} is not a passing case for this candidate')
     versions = record.get('versions') or {}; config = manifest['lanes'][lane]
     if (versions.get('manifest_sha256') != manifest_hash or versions.get('candidate_binary_sha256') != manifest['candidate_binary_sha256']
-            or versions.get('baseline_binary_sha256') != manifest['baseline_binary_sha256'] or versions.get('baseline_release') != 'v1.7.2'
+            or versions.get('baseline_binary_sha256') != manifest['baseline_binary_sha256'] or versions.get('baseline_release') != perf_baseline.RELEASE_TAG
             or versions.get('model') != config['model'] or versions.get('model_revision') != config['revision']
             or versions.get('server_image') != config['image']):
         raise ValueError(f'{case} frozen identity mismatch')
