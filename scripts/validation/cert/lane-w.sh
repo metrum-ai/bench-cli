@@ -20,6 +20,6 @@ rc=0; cert_parse W "$@" || rc=$?
 CERT_OFFLINE=1
 CERT_CONTAINER_OWNER="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
 cert_start_server
-cert_server_logs
+cert_server_logs server-start.log
 cert_run python3 "$CERT_DIR/w_runner.py" --out "$CERT_OUT" --candidate "$CERT_CANDIDATE" \
   --baseline "$CERT_BASELINE" --manifest "$CERT_MANIFEST" --start-utc "$CERT_START_UTC"
