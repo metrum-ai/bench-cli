@@ -13,7 +13,7 @@ class TerminalChecksTests(unittest.TestCase):
     def fixture(self, mode):
         frames = [b'data: {"choices":[{"index":0,"delta":{"reasoning_content":"real"}}]}\n\n',
                   b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\n',
-                  b'data: {"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3}}\n\n',
+                  b'data: {"choices":[],"usage":{"prompt_tokens":2,"completion_tokens":3,"completion_tokens_details":{"reasoning_tokens":2}}}\n\n',
                   b'data: [DONE]\n\n']
         output = []
         changes = 0
@@ -33,6 +33,27 @@ class TerminalChecksTests(unittest.TestCase):
         summary = {"schema_version": "bench.summary.v5", "attempted": 1, "errors": int(error is not None),
                    "ttft_coverage": {"reasoning_truncated": int(error is None)}}
         return "\n".join(map(json.dumps, [request, summary])), "\n".join(map(json.dumps, events)), int(error is not None)
+
+    def test_remove_output_strips_only_reasoning_usage_fields(self):
+        usage = {"completion_tokens": 3, "reasoning_tokens": 2,
+                 "completion_tokens_details": {"reasoning_tokens": 2, "audio_tokens": 1},
+                 "output_tokens_details": {"reasoning_tokens": 2}}
+        frame = b"data: " + json.dumps({"choices": [], "usage": usage}).encode() + b"\n\n"
+        forwarded, changed = fault_transform.transform(frame, "remove_output")
+        self.assertTrue(changed)
+        self.assertEqual(json.loads(forwarded[6:])["usage"], {
+            "completion_tokens": 3, "completion_tokens_details": {"audio_tokens": 1}, "output_tokens_details": {}})
+
+    def test_remove_output_rejects_retained_reasoning_usage(self):
+        data, trace, code = self.fixture("remove_output")
+        events = [json.loads(line) for line in trace.splitlines()]
+        forwarded = next(event for event in events if event["kind"] == "forwarded_chunk")
+        raw = base64.b64decode(forwarded["bytes_b64"])
+        self.assertIn(b'"completion_tokens_details":{}', raw)
+        raw = raw.replace(b'"completion_tokens_details":{}', b'"completion_tokens_details":{"reasoning_tokens":2}')
+        forwarded["bytes_b64"] = base64.b64encode(raw).decode()
+        with self.assertRaisesRegex(ValueError, "retains reasoning-token evidence"):
+            g2_terminal_checks.fault_cell(data, "\n".join(map(json.dumps, events)), code, "remove_output", 1)
 
     def test_each_terminal_fault_and_missing_transformation(self):
         for mode in ("remove_output", "remove_finish_and_done", "nonlength_finish", "duplicate_finish"):

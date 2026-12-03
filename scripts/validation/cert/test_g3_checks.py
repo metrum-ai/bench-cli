@@ -87,6 +87,13 @@ class G3ChecksTests(unittest.TestCase):
                     {"schema_version": "test.request.v5", "outcome": "reasoning_truncated"}]
             data.write_text("\n".join(map(json.dumps, rows)))
             self.assertTrue(g3_runner.ready_to_interrupt("error-last", trace, data))
+            rows[0].update(phase="measure", latency_s=1.25)
+            rows.append(rows[0].copy())
+            data.write_text("\n".join(map(json.dumps, rows)))
+            self.assertFalse(g3_runner.ready_to_interrupt("error-last", trace, data, median_slo=True))
+            rows[-1]["latency_s"] = 2.5
+            data.write_text("\n".join(map(json.dumps, rows)))
+            self.assertTrue(g3_runner.ready_to_interrupt("error-last", trace, data, median_slo=True))
             stream += [{"request": 1, "kind": "complete"}, {"request": 2, "kind": "complete"}]
             trace.write_text("\n".join(map(json.dumps, stream)))
             self.assertFalse(g3_runner.ready_to_interrupt("error-last", trace, data))
