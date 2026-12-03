@@ -122,7 +122,7 @@ cert_start_server() {
 
 cert_server_logs() {
   ((CERT_STARTED == 1)) || return 1
-  docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/server.log" 2>&1
+  docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/${1:-server.log}" 2>&1
 }
 
 cert_run() {
@@ -160,9 +160,13 @@ cert_on_exit() {
       fi
     fi
     if ((owned == 1)); then
-      docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/server.log" 2>&1 || {
-        [[ "${CERT_PERF_FINALIZE:-0}" != 1 && "${CERT_LANE:-}" != W ]] || rc=1
-      }
+      # Completed runners have already hashed server.log. Keep those bytes immutable.
+      if ! docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/server-final.log" 2>&1; then
+        rc=1
+      elif [[ ! -e "$CERT_OUT/evidence/server.log" ]]; then
+        # Deferred finalizers use the complete log at the historical path.
+        ln "$CERT_OUT/evidence/server-final.log" "$CERT_OUT/evidence/server.log" || rc=1
+      fi
       if ! docker rm -f "$CERT_CONTAINER" > "$CERT_OUT/evidence/server-stop.txt" 2>&1; then
         echo 'failed to stop owned server container' >&2
         rc=1

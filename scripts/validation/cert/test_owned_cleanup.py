@@ -25,6 +25,25 @@ class CleanupTests(unittest.TestCase):
             calls = (root / 'calls').read_text().splitlines()
             return result.returncode, calls
 
+    def test_cleanup_preserves_hashed_log_and_collects_final_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'evidence').mkdir()
+            script = """
+                source "$1/common.sh"
+                CERT_OUT=$2 CERT_STARTED=1 CERT_CONTAINER=fixture CERT_CASES=()
+                docker() { if [[ $1 == logs ]]; then echo "$snapshot"; fi; }
+                snapshot=start
+                cert_server_logs
+                cd "$CERT_OUT/evidence"
+                sha256sum server.log > initial.sha256
+                snapshot=complete
+                (cert_on_exit 0)
+                sha256sum --check initial.sha256
+            """
+            subprocess.run(['bash', '-c', script, 'fixture', str(HERE), tmp], check=True)
+            self.assertEqual((root / 'evidence/server-final.log').read_bytes(), b'complete\n')
+
     def test_auxiliary_perf_orphan_is_failure_and_only_owner_removed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); (root / 'evidence').mkdir(); (root / 'results').mkdir()
