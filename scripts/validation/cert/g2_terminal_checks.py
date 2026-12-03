@@ -41,6 +41,10 @@ def fault_cell(data, trace, code, mode, count):
             raise ValueError("real length finish was not changed to nonlength")
         if mode == "remove_output":
             for frame in forwarded_frames:
+                usage = frame.get("usage") or {}
+                for fields in (usage, usage.get("completion_tokens_details"), usage.get("output_tokens_details")):
+                    if isinstance(fields, dict) and "reasoning_tokens" in fields:
+                        raise ValueError("forwarded usage retains reasoning-token evidence")
                 for choice in frame.get("choices") or []:
                     delta = choice.get("delta") or {}
                     if any(delta.get(k) for k in ("content", "reasoning", "reasoning_content", "tool_calls", "function_call")):

@@ -76,7 +76,7 @@ def strategic(args, binary, label, model, prompt, kind):
                '--model', model, '--kind', kind, '--streaming', '--requests-per-stage', '4', '--sweep', '1',
                '--prompts', str(prompt), '--max-tokens', '4096', '--temperature', '0', '--seed', '42',
                '--extra-body-json', '{"chat_template_kwargs":{"enable_thinking":true}}', '--timeout-seconds', '1200',
-               '--csv', str(csv_path), '--ndjson', str(ndjson)]
+               '--csv', str(csv_path), '--ndjson', str(ndjson), '--html', str(evidence / f'{label}.html')]
     trace = run_proxy(args, label, command, image=(kind == 'vlm'))
     return {'summary': (evidence / f'{label}-stdout.txt').read_text(encoding='utf-8'),
             'csv': csv_path.read_text(encoding='utf-8'), 'telemetry': ndjson.read_text(encoding='utf-8'), 'trace': trace}

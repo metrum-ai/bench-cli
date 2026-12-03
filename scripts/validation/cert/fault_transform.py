@@ -42,6 +42,12 @@ def transform(frame, mode):
             del details["reasoning_tokens"]
             changed = True
     elif mode == "remove_output":
+        usage = event.get("usage")
+        if isinstance(usage, dict):
+            for fields in (usage, usage.get("completion_tokens_details"), usage.get("output_tokens_details")):
+                if isinstance(fields, dict) and "reasoning_tokens" in fields:
+                    del fields["reasoning_tokens"]
+                    changed = True
         for choice in event.get("choices") or []:
             delta = choice.get("delta") if isinstance(choice, dict) else None
             if isinstance(delta, dict):

@@ -6,6 +6,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import g4_modality_checks as checks
 import g4_modality_runner as runner
@@ -13,6 +15,21 @@ import independent_distributions as distributions
 
 
 class ModalityTests(unittest.TestCase):
+    def test_strategic_writes_reports_in_case_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            def capture(args, label, command, image):
+                for flag, suffix in (("--csv", ".csv"), ("--html", ".html"), ("--ndjson", "-telemetry.jsonl")):
+                    dest = Path(command[command.index(flag) + 1])
+                    self.assertEqual(dest, evidence / (label + suffix))
+                    dest.write_text("")
+                (evidence / (label + "-stdout.txt")).write_text("")
+                return ""
+            with patch.object(runner, "run_proxy", side_effect=capture):
+                runner.strategic(SimpleNamespace(out=root, proxy_port=18001), "strategic", "chat-cell", "model", root / "prompts", "chat")
+
     def test_pinned_local_image_only(self):
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / 'image.png'; image.write_bytes(b'fixture')
