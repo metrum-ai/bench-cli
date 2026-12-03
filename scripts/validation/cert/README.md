@@ -268,7 +268,7 @@ retains real server bytes; configured faults are explicitly recorded. Raw
 SSE, prompts and generated output can be sensitive and must be kept private
 until reviewed and redacted.
 
-For v1.8.0 P1/P2, the approved previous release is the SHA256-verified v1.7.2
+For v1.8.2 P1/P2, the approved previous release is the SHA256-verified v1.8.1
 release asset, not the historical v1.5.4 study-build entry in the unchanged
 perf spec. The prospective P1/P2 runners require the release archive pin in
 `baseline_asset`, the exact spec model/server/input pins, and a prepopulated

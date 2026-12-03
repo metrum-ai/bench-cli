@@ -112,7 +112,7 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
         archive = config.get("baseline_asset", {})
         if (not isinstance(archive, dict) or not isinstance(archive.get("path"), str)
                 or not SHA.fullmatch(str(archive.get("sha256", ""))) or sha256_file(archive["path"]) != archive["sha256"]):
-            raise ValueError("27B lanes require a pinned v1.7.2 release archive")
+            raise ValueError("27B lanes require the pinned previous release archive")
         verify_perf_baseline(archive["path"], baseline)
         if set(prompt_sets) != {"W1", "W2"}:
             raise ValueError("27B lanes require exactly W1 and W2")

@@ -13,6 +13,7 @@
   `jsonschema` 0.61.2, `log` 0.4.35, `rand` 0.10.4, `regex` 1.13.2,
   `serde-saphyr` 2.2.0 and `uuid` 1.29.3.
 - Updated `pin-project-lite` from the yanked 0.2.17 release to 0.2.19.
+- Updated release builds to Go 1.26.11 for GO-2026-6859 and pinned performance comparisons to the v1.8.1 release.
 - Updated the CI actions `taiki-e/install-action` to 2.90.8 and
   `sigstore/cosign-installer` to 4.1.4.
 - Updated the documentation build dependencies `cross-spawn` to 7.1.2,
