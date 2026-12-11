@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+## [1.8.3]
+
+### Security
+
+- Update serde_json from 1.0.154 to 1.0.157. Bench CLI parses endpoint replies into `Value`, making RUSTSEC-2026-0650 reachable.
+  - RUSTSEC-2026-0650: parsing `Value` from untrusted input can overflow the stack.
+  - RUSTSEC-2026-0649: deserializing `RawValue` from a map skips JSON validation.
+  - RUSTSEC-2026-0659: a `bool` map key can produce a non-UTF-8 error message.
+  - Refresh quinn-proto (RUSTSEC-2026-0523 and RUSTSEC-2026-0524), quinn-udp (RUSTSEC-2026-0538), and rustix (RUSTSEC-2026-0486). Replace yanked serde 1.0.229 with 1.0.230. [PR #567](https://github.com/metrum-ai/bench-cli/pull/567)
+- Build dummy-model-server with Go 1.26.12 to address reachable `net/http` and `mime/multipart` vulnerabilities in the Go 1.26.11 release binaries. Its Compose ports now bind to `127.0.0.1` by default. Set `DUMMY_BIND_ADDR` to override the bind address. Override the docs site's websocket-driver to 0.8.x. [PR #568](https://github.com/metrum-ai/bench-cli/pull/568)
+- Update [anyhow (#560)](https://github.com/metrum-ai/bench-cli/pull/560), [cargo-deny-action (#561)](https://github.com/metrum-ai/bench-cli/pull/561), [bytes (#562)](https://github.com/metrum-ai/bench-cli/pull/562), [sha2 (#564)](https://github.com/metrum-ai/bench-cli/pull/564), [jsonschema 0.61 to 0.64 (#565)](https://github.com/metrum-ai/bench-cli/pull/565), [setup-go (#566)](https://github.com/metrum-ai/bench-cli/pull/566).
+- Update github/codeql-action init and analyze to 4.39.5, including in pre-tag certification. [PR #569](https://github.com/metrum-ai/bench-cli/pull/569)
 - Pin performance certification comparisons to the verified v1.8.2 Linux release archives and LLM binaries.
 
 ## [1.8.2]
