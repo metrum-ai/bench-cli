@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Pin performance certification comparisons to the verified v1.8.2 Linux release archives and LLM binaries.
+
 ## [1.8.2]
 
 - Classify reasoning-only length truncation consistently in streaming and non-streaming chat benchmarks.
