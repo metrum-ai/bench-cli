@@ -113,6 +113,9 @@ Prompt tokens = `len(content)/4` over message text (`image_url` adds 256).
 docker compose -f dummy-model-server/docker-compose.yaml up --build
 ```
 
+The ports are published on 127.0.0.1 only. To reach them from another host, set
+`DUMMY_BIND_ADDR` (for example `DUMMY_BIND_ADDR=0.0.0.0`) before `docker compose up`.
+
 | Service | Port | Rate ceilings |
 |---------|------|---------------|
 | llm | 8000 | 50 req/s, 2000 tokens/s |

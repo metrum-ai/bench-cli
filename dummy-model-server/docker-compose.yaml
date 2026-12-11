@@ -13,7 +13,7 @@ services:
       - "-tokens-per-sec=2000"
       - "-log-requests"
     ports:
-      - "8000:8000"
+      - "${DUMMY_BIND_ADDR:-127.0.0.1}:8000:8000"
     # Rate ceiling: 50 req/s, 2000 completion tokens/s
 
   vlm:
@@ -27,7 +27,7 @@ services:
       - "-tokens-per-sec=500"
       - "-reasoning"
     ports:
-      - "8001:8001"
+      - "${DUMMY_BIND_ADDR:-127.0.0.1}:8001:8001"
     # Rate ceiling: 20 req/s, 500 tokens/s (vision-heavy)
 
   asr:
@@ -37,7 +37,7 @@ services:
       - "-latency=50ms"
       - "-req-per-sec=10"
     ports:
-      - "8002:8002"
+      - "${DUMMY_BIND_ADDR:-127.0.0.1}:8002:8002"
     # Rate ceiling: 10 req/s
 
   imagegen:
@@ -49,5 +49,5 @@ services:
       - "-image-size=64x64"
       - "-seed=1"
     ports:
-      - "8003:8003"
+      - "${DUMMY_BIND_ADDR:-127.0.0.1}:8003:8003"
     # Rate ceiling: 5 req/s
