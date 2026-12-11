@@ -1,5 +1,5 @@
 module github.com/metrum-ai/bench-cli/dummy-model-server
 
-go 1.26.11
+go 1.26.12
 
 require golang.org/x/time v0.16.0
