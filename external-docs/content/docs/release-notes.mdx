@@ -13,6 +13,20 @@ in the repository `CHANGELOG.md`.
 
 ---
 
+## Metrum AI Bench CLI 1.8.3
+
+Upgrade to 1.8.3 to address a stack overflow when parsing untrusted endpoint replies
+(RUSTSEC-2026-0650). This release updates serde_json to 1.0.157 and rebuilds
+dummy-model-server with Go 1.26.12 to address HTTP and multipart vulnerabilities.
+The dummy server's Compose ports now bind to localhost by default. Set
+`DUMMY_BIND_ADDR` to choose another bind address.
+
+The CLI tracks 66 run-summary quantities, 14 per endpoint and 74 per strategic
+point. The request schemas expose 27 numeric fields in `request.v5` and 15 in
+the `telemetry.v3` request row. See the [full changelog](https://github.com/metrum-ai/bench-cli/blob/v1.8.3/CHANGELOG.md#183).
+
+---
+
 ## Metrum AI Bench CLI 1.8.2
 
 A non-streaming chat response can reach its output limit during reasoning,
