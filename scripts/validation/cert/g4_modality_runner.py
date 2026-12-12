@@ -17,6 +17,7 @@ import g4_modality_checks
 import g6_counter_runner
 import g7_runner
 import l1_runner
+import native_lane
 import manifest_tool
 import r_runner
 import result_writer
@@ -108,23 +109,28 @@ def run(args, config):
     if code:
         raise ValueError('live LLM run failed')
     llm_strategic = strategic(args, strategic_bin, 'g4-modality-llm-strategic', args.model, args.prompt, 'chat')
+    is_native = config.get("mode") == "native"
+    control_env = native_lane.lane_environment() if is_native else None
     first = (evidence / 'container-id.txt').read_text(encoding='utf-8').strip()
     if not first or any(c not in '0123456789abcdef' for c in first):
         raise ValueError('owned LLM server identity missing')
-    stop = subprocess.run(['docker', 'stop', '--time', '10', first], capture_output=True, text=True, timeout=30)
+    stop = subprocess.run(native_lane.command('stop') if is_native else ['docker', 'stop', '--time', '10', first], env=control_env, capture_output=True, text=True, timeout=30)
     if stop.returncode:
         raise ValueError('could not stop owned LLM server before VLM')
     name = 'cert-g4-vlm-' + secrets.token_hex(12)
-    command = ['docker', 'run', '-d', '--name', name, '--gpus', 'device=' + os.environ['CUDA_VISIBLE_DEVICES'],
-               '--ipc=host', '--env', 'CUDA_VISIBLE_DEVICES=0']
-    if os.environ.get('HF_TOKEN'): command += ['--env', 'HF_TOKEN']
-    if os.environ.get('CERT_HF_HUB_CACHE'):
-        cache = Path(os.environ['CERT_HF_HUB_CACHE']).resolve(strict=True)
-        command += ['--mount', f'type=bind,src={cache},dst=/root/.cache/huggingface/hub', '--env', 'HF_HUB_OFFLINE=1']
-    command += ['-p', f'127.0.0.1:{args.port}:8000', vlm['image'], '--model', vlm['model'], '--revision', vlm['revision'], '--port', '8000', *flags]
+    if is_native:
+        command = native_lane.command("start", "vlm")
+    else:
+        command = ['docker', 'run', '-d', '--name', name, '--gpus', 'device=' + os.environ['CUDA_VISIBLE_DEVICES'],
+                   '--ipc=host', '--env', 'CUDA_VISIBLE_DEVICES=0']
+        if os.environ.get('HF_TOKEN'): command += ['--env', 'HF_TOKEN']
+        if os.environ.get('CERT_HF_HUB_CACHE'):
+            cache = Path(os.environ['CERT_HF_HUB_CACHE']).resolve(strict=True)
+            command += ['--mount', f'type=bind,src={cache},dst=/root/.cache/huggingface/hub', '--env', 'HF_HUB_OFFLINE=1']
+        command += ['-p', f'127.0.0.1:{args.port}:8000', vlm['image'], '--model', vlm['model'], '--revision', vlm['revision'], '--port', '8000', *flags]
     (evidence / 'g4-modality-vlm-server-command.json').write_text(json.dumps(command, indent=2) + '\n', encoding='utf-8')
     try:
-        started = subprocess.run(command, capture_output=True, text=True, timeout=120, check=True)
+        started = subprocess.run(command, env=control_env, capture_output=True, text=True, timeout=1830 if is_native else 120, check=True)
         identifier = started.stdout.strip()
         if not identifier or any(c not in '0123456789abcdef' for c in identifier):
             raise ValueError('real VLM server identity missing')
@@ -138,7 +144,9 @@ def run(args, config):
                     break
             except (OSError, ValueError):
                 pass
-            if subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', name], capture_output=True, text=True, timeout=30).stdout.strip() != 'true':
+            if is_native:
+                subprocess.run(native_lane.command("status", "vlm"), env=control_env, check=True, timeout=30)
+            elif subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', name], capture_output=True, text=True, timeout=30).stdout.strip() != 'true':
                 raise ValueError('VLM server stopped before readiness')
             time.sleep(2)
         else:
@@ -157,9 +165,9 @@ def run(args, config):
                                            data.read_text(encoding='utf-8'), trace, telemetry.read_text(encoding='utf-8'),
                                            vlm_strategic, manifest_tool.sha256_file(image), vlm['model'])
     finally:
-        logs = subprocess.run(['docker', 'logs', name], capture_output=True, text=True, timeout=30)
+        logs = subprocess.run(native_lane.command("logs", "vlm") if is_native else ['docker', 'logs', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g4-modality-vlm-server.log').write_text(logs.stdout + logs.stderr, encoding='utf-8')
-        cleanup = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, text=True, timeout=30)
+        cleanup = subprocess.run(native_lane.command("stop", "vlm") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g4-modality-vlm-cleanup.txt').write_text(cleanup.stdout + cleanup.stderr, encoding='utf-8')
         if cleanup.returncode:
             raise ValueError('failed to remove owned VLM server')

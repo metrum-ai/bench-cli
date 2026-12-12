@@ -15,6 +15,7 @@ import g3_runner
 import g5_strategic_checks
 import g6_counter_runner
 import l1_runner
+import native_lane
 import manifest_tool
 import result_writer
 
@@ -42,6 +43,8 @@ def main():
         container = (evidence / 'container-id.txt').read_text(encoding='utf-8').strip()
         if not container or any(c not in '0123456789abcdef' for c in container):
             raise ValueError('owned real server identity missing')
+        kill_cmd, start_cmd = native_lane.restart_commands(container)
+        control_env = native_lane.lane_environment() if os.environ.get("CERT_MODE") == "native" else None
         prefix = 'g5-strategic-'
         trace = evidence / (prefix + 'trace.jsonl')
         csv_path = evidence / (prefix + 'records.csv')
@@ -69,9 +72,9 @@ def main():
             else:
                 raise ValueError('a completed first stage and active second-stage stream were not observed')
             start_ns = time.monotonic_ns()
-            killed = subprocess.run(['docker', 'kill', container], capture_output=True, text=True, timeout=30)
+            killed = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=30)
             end_ns = time.monotonic_ns()
-            started = subprocess.run(['docker', 'start', container], capture_output=True, text=True, timeout=30)
+            started = subprocess.run(start_cmd, env=control_env, capture_output=True, text=True, timeout=1830 if os.environ.get("CERT_MODE") == "native" else 30)
             interruption = {'kill_start_ns': start_ns, 'kill_end_ns': end_ns, 'kill_exit': killed.returncode, 'start_exit': started.returncode}
             (evidence / (prefix + 'interruption.json')).write_text(json.dumps(interruption, indent=2) + '\n', encoding='utf-8')
             if killed.returncode or started.returncode:

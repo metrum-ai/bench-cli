@@ -236,6 +236,35 @@ not GPU jobs or cloud credentials in Actions. The GPU lane runners are implement
 and CPU-tested, but those checks do not establish GPU evidence or release
 certification.
 
+## Native server evidence
+
+A lane can select `"mode": "native"` to serve on a single assigned GPU in its
+current Linux environment. Freeze the engine name, package version and full
+engine source revision in `lanes.<lane>.native`. For a native container, the
+harness can verify the installed files of both PyTorch and vLLM against their
+distributions in the pinned image. Image-generation lanes also verify vLLM-Omni.
+Each distribution has a separate version, RECORD hash, file count and content
+hash in the execution evidence. OCI references also pin the entire installed
+Python package tree, distribution metadata and registered vLLM plugins. The isolated
+verifier checks startup hooks and entry-point metadata against the frozen paths
+and SHA-256 hashes. Each generation records the matched entries in its receipt. Freeze the reference file hash
+alongside the engine identity. Record runtime inspection separately when the
+runtime makes its immutable digest available. For the wheel
+route, freeze the paths and SHA-256 values of the complete wheel set. The
+harness installs the verified set in a fresh isolated environment without
+consulting a package index. Omitted mode selects Docker.
+
+Each start or restart has its own owner, session and evidence files. On teardown
+the lane stops every owned server and rechecks the absence of owned processes
+and listeners. The execution record contains the engine identity, provenance
+and cleanup hashes for every generation. The two-model barrier checks these
+receipts when a performance lane used native mode. For BC-OPS-001, reconcile
+the native server receipts with the allocation ledger and the independent
+provider deletion and credential-removal proof.
+
+The [certification runbook](../scripts/validation/cert/README.md#native-serving)
+describes the lane fields, runtime visibility and evidence layout.
+
 ## Live-lane SUT inventory
 
 Launch L1 through L4 with the frozen case launcher on the serving host. The

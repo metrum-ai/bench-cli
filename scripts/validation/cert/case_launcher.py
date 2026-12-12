@@ -161,6 +161,11 @@ def run_case(manifest_path, manifest, case):
     try:
         import generated_inputs
         generated_inputs.reject_orphan_runtime(manifest)
+        if 'native_oci_reference' in manifest:
+            import native_controller
+            lane = json.loads(pinned(manifest['lane_manifest']).read_bytes())['lanes'][manifest['lane']]
+            frozen = manifest.get('parent_structural_manifest')
+            native_controller.verify(case, pinned(frozen) if frozen else Path(manifest_path), lane)
         if 'generated_inputs' in manifest:
             import runtime_inputs
             if 'generated_bindings' not in manifest:

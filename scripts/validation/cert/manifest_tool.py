@@ -62,6 +62,38 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
         overlay = config["sut_overlay"]
         if not isinstance(overlay, dict) or sha256_file(overlay["path"]) != overlay.get("sha256"):
             raise ValueError("SUT overlay hash mismatch")
+    mode = config.get("mode", "docker")
+    if mode not in ("docker", "native"):
+        raise ValueError("server mode must be docker or native")
+    if mode == "native":
+        native = config.get("native")
+        expected_engine = "vllm-omni" if lane == "L4" else "vllm"
+        if (not isinstance(native, dict) or native.get("engine") != expected_engine
+                or not isinstance(native.get("version"), str) or not native["version"].strip()
+                or not REV.fullmatch(str(native.get("source_revision", "")))
+                or set(native) - {"engine", "version", "source_revision", "wheels", "oci_reference"}):
+            raise ValueError("native lane requires pinned engine, version and source revision")
+        if "oci_reference" in native:
+            pin = native["oci_reference"]
+            if ("wheels" in native or not isinstance(pin, dict) or set(pin) != {"path", "sha256"}
+                    or not isinstance(pin["path"], str) or not Path(pin["path"]).is_absolute()
+                    or not SHA.fullmatch(str(pin["sha256"])) or sha256_file(pin["path"]) != pin["sha256"]):
+                raise ValueError("invalid or inconsistent native OCI reference pin")
+        if "wheels" in native:
+            wheels = native["wheels"]
+            if not isinstance(wheels, list) or not wheels:
+                raise ValueError("native wheel set must be nonempty")
+            seen = set()
+            for wheel in wheels:
+                if not isinstance(wheel, dict) or set(wheel) != {"path", "sha256"}:
+                    raise ValueError("invalid native wheel pin")
+                path = Path(wheel["path"])
+                if (not path.is_absolute() or path.suffix != ".whl" or path.name in seen
+                        or not SHA.fullmatch(str(wheel["sha256"])) or sha256_file(path) != wheel["sha256"]):
+                    raise ValueError("invalid, duplicate or changed native wheel")
+                seen.add(path.name)
+    elif "native" in config:
+        raise ValueError("native engine declaration requires native mode")
     if not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"]):
         raise ValueError("server image must be pinned by sha256 digest")
     if not isinstance(config.get("model"), str) or not MODEL.fullmatch(config["model"]):
@@ -286,12 +318,14 @@ def main():
     parser.add_argument("--lane", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--field", choices=["image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
+    parser.add_argument("--field", choices=["mode", "image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
     args = parser.parse_args()
     try:
         data, config = load_manifest(args.manifest, args.lane, args.candidate, args.baseline,
                                      os.environ.get("CUDA_VISIBLE_DEVICES"))
-        if args.field == "candidate_sha":
+        if args.field == "mode":
+            value = config.get("mode", "docker")
+        elif args.field == "candidate_sha":
             value = data[args.field]
         elif args.field == "prompt_default":
             value = config["prompt_sets"]["default"]["path"]

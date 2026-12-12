@@ -32,6 +32,7 @@ def harness_sources(root):
     repo = root.parents[2]
     sources = {path.resolve() for path in root.iterdir() if path.suffix in ('.py', '.sh', '.json')}
     sources.update(path.resolve() for path in (repo / 'xtask/src').rglob('*.rs'))
+    sources.add((root.parent / 'perf/runner.sh').resolve(strict=True))
     # count_points is an external #[path] module compiled into xtask.
     for relative in ('Cargo.toml', 'Cargo.lock', 'xtask/Cargo.toml', 'xtask/src/main.rs',
                      'src/count_points.rs', '.cargo/config.toml'):
@@ -82,12 +83,16 @@ def freeze(args):
     lane = row["Parallel group"]
     if generated and lane == 'CLEANUP':
         raise ValueError('cleanup cases cannot generate measured inputs')
+    oci_binding = None
     if lane != "CLEANUP":
         structural = {'structural_recipe_ids': {item['recipe']['id'] for item in generated}} if generated else {}
         _, config = manifest_tool.load_manifest(args.lane_manifest, lane, args.candidate, args.baseline, "0", **structural)
         if args.tokenizer_revision != config["revision"]:
             raise ValueError("tokenizer revision must match the frozen model revision")
         check_case_tokenizer(args.case, config, args.tokenizer)
+        if "oci_reference" in config.get("native", {}):
+            from native_oci_reference import freeze_binding
+            oci_binding = freeze_binding(config["image"], config["native"], getattr(args, "native_oci_layout", None))
     root = Path(__file__).parent
     if args.command_json:
         if args.case not in ('BC-COMP-001', 'BC-OPS-001', 'BC-INTEG-001'):
@@ -141,6 +146,8 @@ def freeze(args):
                 "tokenizer": {**pin(args.tokenizer), "revision": args.tokenizer_revision}, "all_smi": pin(args.all_smi),
                 "inputs": [pin(path) for path in sorted(inputs)],
                 "cases": {args.case: {"launcher": pin(command[0]), "command": command, "out": str(args.run_out.resolve())}}}
+    if oci_binding is not None:
+        manifest['native_oci_reference'] = oci_binding
     if lane in ("L1", "L2", "L3", "L4"):
         registry = json.loads(args.build_receipt.read_text())["builds"]["measured"]["binaries"]
         manifest["sut_generator"] = registry["metrum-ai-bench-cli"]
@@ -166,6 +173,8 @@ def main():
     parser.add_argument("--tokenizer-revision", required=True)
     parser.add_argument("--input", type=Path, action="append", default=[])
     parser.add_argument("--command-json", type=Path)
+    parser.add_argument("--native-oci-layout", type=Path,
+                        help="local OCI blobs for independent verification of the frozen engine reference")
     parser.add_argument('--generated-recipes', type=Path)
     args = parser.parse_args()
     try:

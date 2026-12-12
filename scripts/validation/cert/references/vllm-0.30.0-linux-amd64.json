@@ -1,0 +1,1218 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "config_digest": "sha256:d076d77d8dade699041dbcb6bb989a058e51b532e6367f13f80b5a4e63ee5c53",
+  "distributions": {
+    "torch": {
+      "files": 12122,
+      "files_sha256": "10b9bd27abc327eca682ad3ab57d5a7c75a0fbfee59f7128f68b0051b6dff6b0",
+      "record": "/usr/local/lib/python3.12/dist-packages/torch-2.13.0+cu130.dist-info/RECORD",
+      "record_sha256": "457ee976fdb415b4360228b23e858063c72183c4b618fcec409db8ecf0a827ea",
+      "version": "2.13.0+cu130"
+    },
+    "vllm": {
+      "files": 5103,
+      "files_sha256": "2c0e199d00698b321586fcf4621398947c5a232a6afa4392ce7278cff37a4234",
+      "record": "/usr/local/lib/python3.12/dist-packages/vllm-0.30.0.dist-info/RECORD",
+      "record_sha256": "f4b9dab0b734718e5e05964f75b44581c0860a5ad4c14a087f8df1e5a79973c6",
+      "version": "0.30.0"
+    }
+  },
+  "engine": "vllm",
+  "first_layer": "sha256:cf57d2112d8994ff0bb5f867ab8e776272e1d0bcfbb6e6d7f38fd7973b7140cf",
+  "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+  "manifest_digest": "sha256:5f5e535216848d0c52159c8c13a0af04be5f6fe1a84e79914300610796f76d40",
+  "platform": "linux/amd64",
+  "python_environment": {
+    "allowed_hooks": {
+      "/etc/python3.12/sitecustomize.py": "43d81125d92376b1a69d53a71126a041cc9a18d8080e92dea0a2ae23be138b1e",
+      "/usr/lib/python3.12/__pycache__/sitecustomize.cpython-312.pyc": "2b3b3954134137f6b5b434fb09a57402124a54c9c6568e6c1d9dc4924a0cb59a",
+      "/usr/lib/python3.12/sitecustomize.py": "43d81125d92376b1a69d53a71126a041cc9a18d8080e92dea0a2ae23be138b1e",
+      "/usr/lib/python3/dist-packages/distro-1.9.0.dist-info/entry_points.txt": "dce6e3a9031b875c5e410c2c5ad81b7c33433030fe11b8204753a3ff3f2cf617",
+      "/usr/local/lib/python3.12/dist-packages/accelerate-1.15.0.dist-info/entry_points.txt": "569cbc81419f67ed559ccdb6dbd7dbf02a4934b05d307ff0b49f4f43b6ffdad4",
+      "/usr/local/lib/python3.12/dist-packages/agent_detector-2.0.0.dist-info/entry_points.txt": "7d10f7b1c5d1a18c9c87b13eed3f06b2c5ddb74dde17b782b36dc12545b6a631",
+      "/usr/local/lib/python3.12/dist-packages/annotated_doc-0.0.5.dist-info/entry_points.txt": "e8e62005c2f21425207aa2e09ef332389c4f096ce0cbbb1ee2b2cf2ad3689ccb",
+      "/usr/local/lib/python3.12/dist-packages/anyio-4.15.1.dist-info/entry_points.txt": "fdde98bbaba269998d7b40b2768c22ac4f429a0ef350bda0d3cb50a684b742f7",
+      "/usr/local/lib/python3.12/dist-packages/apache_tvm_ffi-0.1.11.dist-info/entry_points.txt": "218a5e175ae1465820f97c0c040cce78003f4c624f039de7a03d4348e239cc07",
+      "/usr/local/lib/python3.12/dist-packages/cbor2-6.1.4.dist-info/entry_points.txt": "39dddbd230480a6f060e3762d65a05f64430de7f84eb50e458812b0568c5294f",
+      "/usr/local/lib/python3.12/dist-packages/cffi-2.1.1.dist-info/entry_points.txt": "a6b6108011f8e27050fe5269bba88c8051b414697880d3b0b6fbe3a03a0b001c",
+      "/usr/local/lib/python3.12/dist-packages/charset_normalizer-3.5.1.dist-info/entry_points.txt": "0034932ab91767786174e5458ba0dc5041d0452d317f10c813fa44cf8c0b2170",
+      "/usr/local/lib/python3.12/dist-packages/cuda_tile-1.6.0.dist-info/entry_points.txt": "6e415b89b0f86b73b5e23edbed8a06204fdc5812ef750123b0da6a7b429d6183",
+      "/usr/local/lib/python3.12/dist-packages/detect_installer-0.2.1.dist-info/entry_points.txt": "c51065c31c34ac840b7d2348df2718efd15cf760655ee32f828294f21dc18737",
+      "/usr/local/lib/python3.12/dist-packages/distutils-precedence.pth": "2638ce9e2500e572a5e0de7faed6661eb569d1b696fcba07b0dd223da5f5d224",
+      "/usr/local/lib/python3.12/dist-packages/email_validator-2.3.0.dist-info/entry_points.txt": "cd133fe9b3485121d36cdc79bba3379cad4c020bafaf2adcf612020ba1f2ac18",
+      "/usr/local/lib/python3.12/dist-packages/fastapi-0.136.3.dist-info/entry_points.txt": "1827fe59b219c72193e0c526acf1a3d5c387619a06b0d3c702f3644fa86719e0",
+      "/usr/local/lib/python3.12/dist-packages/fastapi_cli-0.0.32.dist-info/entry_points.txt": "e8e62005c2f21425207aa2e09ef332389c4f096ce0cbbb1ee2b2cf2ad3689ccb",
+      "/usr/local/lib/python3.12/dist-packages/fastapi_cloud_cli-0.26.0.dist-info/entry_points.txt": "e8e62005c2f21425207aa2e09ef332389c4f096ce0cbbb1ee2b2cf2ad3689ccb",
+      "/usr/local/lib/python3.12/dist-packages/flashinfer_python-0.6.18.post1.dist-info/entry_points.txt": "5c497edcc020d1fa48a64c845cd4b4d4c7a3f7ec5341927e1d92bc6b5e447a7c",
+      "/usr/local/lib/python3.12/dist-packages/httpx-0.28.1.dist-info/entry_points.txt": "da55647509b12c0d6934c812376795f3da3dd070997b3866370b32eabc8a0d20",
+      "/usr/local/lib/python3.12/dist-packages/httpx2-2.13.0.dist-info/entry_points.txt": "dee899a2b4509500053681da0f1b8cb2691d8eddeb5139ae073f35b4b5c57506",
+      "/usr/local/lib/python3.12/dist-packages/huggingface_hub-1.32.0.dist-info/entry_points.txt": "ccfec5fdb052762adc3d0172b07419f45dcb727e7f74248e119c559460ac1b4c",
+      "/usr/local/lib/python3.12/dist-packages/idna-3.20.dist-info/entry_points.txt": "ec7de718e1daa778e72c4e5eeeaed8c2bf55abc6b107b5888f9f82ff8376be1c",
+      "/usr/local/lib/python3.12/dist-packages/jinja2-3.1.6.dist-info/entry_points.txt": "38bf39818535783f1cb8f9629227c59e05e97818dac65eab209f0a902ff7afe2",
+      "/usr/local/lib/python3.12/dist-packages/jsonschema-4.26.0.dist-info/entry_points.txt": "bceeeb5f816cff1215272da99c0b4a8134b17e99e8cc0550d038c29a93319d61",
+      "/usr/local/lib/python3.12/dist-packages/lark-1.2.2.dist-info/entry_points.txt": "597620fee0947459714033d48658b71c56a1dfb6cd34541f5cb7730aab1a7062",
+      "/usr/local/lib/python3.12/dist-packages/lmcache-0.5.5.dist-info/entry_points.txt": "f4de5717371379a096d75664188020fcaed4f2e09488e93e116d6b644b1e975b",
+      "/usr/local/lib/python3.12/dist-packages/markdown_it_py-4.2.0.dist-info/entry_points.txt": "4fcd65edf1d0de9965a50e3052d40ae9af20fe9eb0c506e78ca5470a4d96306e",
+      "/usr/local/lib/python3.12/dist-packages/mcp-2.2.0.dist-info/entry_points.txt": "8271816e8df2185d1824d5df669824020d7e090b4ac67cf1ae5039ddcf2f8980",
+      "/usr/local/lib/python3.12/dist-packages/mistral_common-1.11.7.dist-info/entry_points.txt": "f7d940c53ea345e5b8647190b6a979cee6be1d0cb1bd8a988c1a68362c4022fc",
+      "/usr/local/lib/python3.12/dist-packages/model_hosting_container_standards-0.1.16.dist-info/entry_points.txt": "ee2c34527b05483d30fa389c9f29973f7756b236c3180258e31e274ec71cbc9e",
+      "/usr/local/lib/python3.12/dist-packages/modelscope-1.37.1.dist-info/entry_points.txt": "cbba5a84de59885034e2afd4bf78c983b6cec4887737af7722ecf39a32ada8fb",
+      "/usr/local/lib/python3.12/dist-packages/mooncake_transfer_engine_cuda13-0.3.13.post1.dist-info/entry_points.txt": "238cb4742ff1fa01ae6d776bd5d6b8e06be99f953dfe5093fab2560754d43f66",
+      "/usr/local/lib/python3.12/dist-packages/networkx-3.7.dist-info/entry_points.txt": "1f68d9683b0327f8bd1f64b05a9c2e15e97c06b67dc472aebe1f83400596f654",
+      "/usr/local/lib/python3.12/dist-packages/numpy-2.2.6.dist-info/entry_points.txt": "e265c336124343d187a8c05e449f01dcf962c531669171aa537455b9a736d2ad",
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_libs_base-4.7.1.dist-info/entry_points.txt": "2c6777d27f30308533c3d85128825eae463d4b2157084015466a4e0078f2abaa",
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_packages.pth": "cc710b99ddb3d76361a70461461d274212a979d00c381d821fce5bb3ad9cf246",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_api-1.40.0.dist-info/entry_points.txt": "7713ead1845b4034b097c42447e23d037f2b6db7ca406e61dae3458e9bd4e95e",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp-1.40.0.dist-info/entry_points.txt": "305b5a36c60e37c4ebb38a79f643f2ede7a576c834b7a7e146e88ed4487e0642",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp_proto_grpc-1.40.0.dist-info/entry_points.txt": "9caf37c6686c7781f43fb406ada53060256d33d72740404bf89411f382482ff9",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp_proto_http-1.40.0.dist-info/entry_points.txt": "58e3d0bee8d6cd450c2182b2f042340b967f0c2e3631a850a8fdb4fe82faec1f",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_prometheus-0.61b0.dist-info/entry_points.txt": "9c15c229f96937f8172a46e1d902cab17000de850b2c81985a125a6f6168180f",
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_sdk-1.40.0.dist-info/entry_points.txt": "a313e1d671c35fb68248cd9b02f4288bd6c9820bd79643472f2b69cc0e89a33e",
+      "/usr/local/lib/python3.12/dist-packages/partial_json_parser-0.2.1.1.post7.dist-info/entry_points.txt": "87195b320c49af4614656a21295b3633b0b9d5656be9997ee274b6c5a114cba2",
+      "/usr/local/lib/python3.12/dist-packages/pip-26.2.1.dist-info/entry_points.txt": "5617fcb34218817dfb9ad778bc62fbdc13dcc5d2a7a9e0853f3079f9ddf4c7ca",
+      "/usr/local/lib/python3.12/dist-packages/py_cpuinfo-9.0.0.dist-info/entry_points.txt": "670aec72563fc54034c4964af7c6cbc4175ca30c6790ad00358513e0561c649f",
+      "/usr/local/lib/python3.12/dist-packages/pybase64-1.5.0.dist-info/entry_points.txt": "a8b84b7ae3d19e3ea3bbbe92a9e5583aec5abe60cac7d6568d71cb96da4b6b9a",
+      "/usr/local/lib/python3.12/dist-packages/pygments-2.21.0.dist-info/entry_points.txt": "b945f0f9784c281117e2959c0ada6e4d39cf84bde1ece104da35a2e75550b1af",
+      "/usr/local/lib/python3.12/dist-packages/pytest-9.1.1.dist-info/entry_points.txt": "b21b5de5a40ce6372eff650d87fe4ce166b662590a307535e179bfc6c8d2a4d6",
+      "/usr/local/lib/python3.12/dist-packages/python_dotenv-1.2.3.dist-info/entry_points.txt": "c91975ac26ecc1bd6741343f8194650b0e507da6f3b541a77c658b8655c535d2",
+      "/usr/local/lib/python3.12/dist-packages/sentry_sdk-2.69.2.dist-info/entry_points.txt": "a9a719133e3452ca50643d48ba4097ca4c7426d226a860ce72d4b929f38b4e4a",
+      "/usr/local/lib/python3.12/dist-packages/setuptools-80.10.2.dist-info/entry_points.txt": "ce482d8697ff15af4d544f69e85293dd793d0d1d5f680711538728820b15ee30",
+      "/usr/local/lib/python3.12/dist-packages/setuptools/_vendor/wheel-0.46.3.dist-info/entry_points.txt": "24976d480193bcc2db2244d565400cbc628edfd16d59f09517c9a9fcd1fa7b88",
+      "/usr/local/lib/python3.12/dist-packages/setuptools_scm-10.2.3.dist-info/entry_points.txt": "1096bdd8d1c075884c025544b9074a3595f0742d70913cc80bdcf4652868df04",
+      "/usr/local/lib/python3.12/dist-packages/supervisor-4.3.0.dist-info/entry_points.txt": "1ae93bbb97ae3b43b4bd121d11d9064687f176071e73bd09c344d6057d1e3c69",
+      "/usr/local/lib/python3.12/dist-packages/sympy-1.14.0.dist-info/entry_points.txt": "4a9faf2c9a26e0f4658467d8e91a54adeed28d89b7dc936af4d0b0086796f9f4",
+      "/usr/local/lib/python3.12/dist-packages/tabulate-0.10.0.dist-info/entry_points.txt": "f039828416266b69f852a0b556490a6c3e4dbb832b7596ac511a1e4ed1b4255a",
+      "/usr/local/lib/python3.12/dist-packages/timm-1.0.29.dist-info/entry_points.txt": "e8e62005c2f21425207aa2e09ef332389c4f096ce0cbbb1ee2b2cf2ad3689ccb",
+      "/usr/local/lib/python3.12/dist-packages/tokenspeed_triton-3.8.10.post20260920.dist-info/entry_points.txt": "957fbf414f5fb9bce112947434af9efe27639588f21394cb986f5b6e99712977",
+      "/usr/local/lib/python3.12/dist-packages/torch-2.13.0+cu130.dist-info/entry_points.txt": "72ba54dc1186d950460c57b009875635e78314ee5d4872d276137c1ff61b762e",
+      "/usr/local/lib/python3.12/dist-packages/tqdm-4.70.1.dist-info/entry_points.txt": "45e2421fb522dd9ca1e8cd7a1383a1b19d6853b5ad31709f6eda3206118edbd6",
+      "/usr/local/lib/python3.12/dist-packages/transformers-5.17.0.dist-info/entry_points.txt": "4dc0659aab98578ef928904af04850367b0b89e816532fd0a0a478474a4c8768",
+      "/usr/local/lib/python3.12/dist-packages/triton-3.7.1.dist-info/entry_points.txt": "8eceb6f3d151935f3f24b99b35f1ac9ad28fefb0fa6986b024e4881efdd7f3d2",
+      "/usr/local/lib/python3.12/dist-packages/typer-0.27.2.dist-info/entry_points.txt": "60ed770728aa59eb9ab3d5742400cb5004591547bf73053fef099336fc41610f",
+      "/usr/local/lib/python3.12/dist-packages/uvicorn-0.53.0.dist-info/entry_points.txt": "156d70fa191cf50830686a28bccbe6d1963bdf0fcd7327167460147c3b0d1b1c",
+      "/usr/local/lib/python3.12/dist-packages/vcs_versioning-2.4.1.dist-info/entry_points.txt": "51f9e035b57c1dc12c927d3baa1b8377dade2cf17f781d1f16e5df189593b086",
+      "/usr/local/lib/python3.12/dist-packages/vllm-0.30.0.dist-info/entry_points.txt": "37761e1ffd913d6e1859b7450911af4e6275a92ccbb319657c28e951fe5ee140",
+      "/usr/local/lib/python3.12/dist-packages/watchfiles-1.3.0.dist-info/entry_points.txt": "b350e96b677f28a072fa32911165bad19dc6a11677269084a3ff62603b7a84e4",
+      "/usr/local/lib/python3.12/dist-packages/websockets-17.1.dist-info/entry_points.txt": "0e7867e1d9b912c23864c02c1e574617a0b005766b1979d1edc9cadbe5d1ef36"
+    },
+    "distributions": {
+      "/usr/lib/python3/dist-packages/PyGObject-3.48.2.egg-info": [
+        "PyGObject",
+        "3.48.2"
+      ],
+      "/usr/lib/python3/dist-packages/PyJWT-2.7.0.dist-info/METADATA": [
+        "PyJWT",
+        "2.7.0"
+      ],
+      "/usr/lib/python3/dist-packages/blinker-1.7.0.dist-info/METADATA": [
+        "blinker",
+        "1.7.0"
+      ],
+      "/usr/lib/python3/dist-packages/cryptography-41.0.7.dist-info/METADATA": [
+        "cryptography",
+        "41.0.7"
+      ],
+      "/usr/lib/python3/dist-packages/cryptography.egg-info/PKG-INFO": [
+        "cryptography",
+        "41.0.7"
+      ],
+      "/usr/lib/python3/dist-packages/dbus_python-1.3.2.egg-info/PKG-INFO": [
+        "dbus-python",
+        "1.3.2"
+      ],
+      "/usr/lib/python3/dist-packages/distro-1.9.0.dist-info/METADATA": [
+        "distro",
+        "1.9.0"
+      ],
+      "/usr/lib/python3/dist-packages/httplib2-0.20.4.dist-info/METADATA": [
+        "httplib2",
+        "0.20.4"
+      ],
+      "/usr/lib/python3/dist-packages/launchpadlib-1.11.0.egg-info/PKG-INFO": [
+        "launchpadlib",
+        "1.11.0"
+      ],
+      "/usr/lib/python3/dist-packages/lazr.restfulclient-0.14.6.egg-info/PKG-INFO": [
+        "lazr.restfulclient",
+        "0.14.6"
+      ],
+      "/usr/lib/python3/dist-packages/lazr.uri-1.0.6.egg-info/PKG-INFO": [
+        "lazr.uri",
+        "1.0.6"
+      ],
+      "/usr/lib/python3/dist-packages/oauthlib-3.2.2.egg-info/PKG-INFO": [
+        "oauthlib",
+        "3.2.2"
+      ],
+      "/usr/lib/python3/dist-packages/pyparsing-3.1.1.dist-info/METADATA": [
+        "pyparsing",
+        "3.1.1"
+      ],
+      "/usr/lib/python3/dist-packages/python_apt-2.7.7+ubuntu5.3.egg-info/PKG-INFO": [
+        "python-apt",
+        "2.7.7+ubuntu5.3"
+      ],
+      "/usr/lib/python3/dist-packages/six-1.16.0.egg-info/PKG-INFO": [
+        "six",
+        "1.16.0"
+      ],
+      "/usr/lib/python3/dist-packages/wadllib-1.3.6.egg-info/PKG-INFO": [
+        "wadllib",
+        "1.3.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/accelerate-1.15.0.dist-info/METADATA": [
+        "accelerate",
+        "1.15.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/agent_detector-2.0.0.dist-info/METADATA": [
+        "agent-detector",
+        "2.0.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/aiofile-3.12.3.dist-info/METADATA": [
+        "aiofile",
+        "3.12.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/aiofiles-25.1.0.dist-info/METADATA": [
+        "aiofiles",
+        "25.1.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/aiohappyeyeballs-2.7.1.dist-info/METADATA": [
+        "aiohappyeyeballs",
+        "2.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/aiohttp-3.14.3.dist-info/METADATA": [
+        "aiohttp",
+        "3.14.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/aiosignal-1.4.0.dist-info/METADATA": [
+        "aiosignal",
+        "1.4.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/annotated_doc-0.0.5.dist-info/METADATA": [
+        "annotated-doc",
+        "0.0.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/annotated_types-0.8.0.dist-info/METADATA": [
+        "annotated-types",
+        "0.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/anthropic-1.7.0.dist-info/METADATA": [
+        "anthropic",
+        "1.7.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/anyio-4.15.1.dist-info/METADATA": [
+        "anyio",
+        "4.15.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/apache_tvm_ffi-0.1.11.dist-info/METADATA": [
+        "apache-tvm-ffi",
+        "0.1.11"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/astor-0.8.1.dist-info/METADATA": [
+        "astor",
+        "0.8.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/attrs-26.1.0.dist-info/METADATA": [
+        "attrs",
+        "26.1.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/awscrt-0.36.4.dist-info/METADATA": [
+        "awscrt",
+        "0.36.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/azure_core-1.41.0.dist-info/METADATA": [
+        "azure-core",
+        "1.41.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/azure_identity-1.25.3.dist-info/METADATA": [
+        "azure-identity",
+        "1.25.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/azure_storage_blob-12.30.2.dist-info/METADATA": [
+        "azure-storage-blob",
+        "12.30.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/blake3-1.0.9.dist-info/METADATA": [
+        "blake3",
+        "1.0.9"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/boto3-1.43.99.dist-info/METADATA": [
+        "boto3",
+        "1.43.99"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/botocore-1.43.99.dist-info/METADATA": [
+        "botocore",
+        "1.43.99"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cachetools-7.2.0.dist-info/METADATA": [
+        "cachetools",
+        "7.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/caio-0.12.4.dist-info/METADATA": [
+        "caio",
+        "0.12.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cbor2-6.1.4.dist-info/METADATA": [
+        "cbor2",
+        "6.1.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/certifi-2026.7.22.dist-info/METADATA": [
+        "certifi",
+        "2026.7.22"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cffi-2.1.1.dist-info/METADATA": [
+        "cffi",
+        "2.1.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/charset_normalizer-3.5.1.dist-info/METADATA": [
+        "charset-normalizer",
+        "3.5.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/click-8.5.0.dist-info/METADATA": [
+        "click",
+        "8.5.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cloudpickle-3.1.2.dist-info/METADATA": [
+        "cloudpickle",
+        "3.1.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/compressed_tensors-0.17.0.dist-info/METADATA": [
+        "compressed-tensors",
+        "0.17.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cryptography-50.0.1.dist-info/METADATA": [
+        "cryptography",
+        "50.0.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_bindings-13.4.2.dist-info/METADATA": [
+        "cuda-bindings",
+        "13.4.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_core-1.2.0.dist-info/METADATA": [
+        "cuda-core",
+        "1.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_pathfinder-1.8.2.dist-info/METADATA": [
+        "cuda-pathfinder",
+        "1.8.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_python-13.4.1.dist-info/METADATA": [
+        "cuda-python",
+        "13.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_tile-1.6.0.dist-info/METADATA": [
+        "cuda-tile",
+        "1.6.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cuda_toolkit-13.0.3.0.dist-info/METADATA": [
+        "cuda-toolkit",
+        "13.0.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cufile_python-0.2.0.dist-info/METADATA": [
+        "cufile-python",
+        "0.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/cupy_cuda13x-14.2.0.dist-info/METADATA": [
+        "cupy-cuda13x",
+        "14.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/deep_ep-2.0.0+local.dist-info/METADATA": [
+        "deep_ep",
+        "2.0.0+local"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/depyf-0.20.0.dist-info/METADATA": [
+        "depyf",
+        "0.20.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/detect_installer-0.2.1.dist-info/METADATA": [
+        "detect-installer",
+        "0.2.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/dill-0.4.1.dist-info/METADATA": [
+        "dill",
+        "0.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/dnspython-2.8.0.dist-info/METADATA": [
+        "dnspython",
+        "2.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/docstring_parser-0.18.0.dist-info/METADATA": [
+        "docstring_parser",
+        "0.18.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/einops-0.8.2.dist-info/METADATA": [
+        "einops",
+        "0.8.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/email_validator-2.3.0.dist-info/METADATA": [
+        "email-validator",
+        "2.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fastapi-0.136.3.dist-info/METADATA": [
+        "fastapi",
+        "0.136.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fastapi_cli-0.0.32.dist-info/METADATA": [
+        "fastapi-cli",
+        "0.0.32"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fastapi_cloud_cli-0.26.0.dist-info/METADATA": [
+        "fastapi-cloud-cli",
+        "0.26.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fastar-0.12.0.dist-info/METADATA": [
+        "fastar",
+        "0.12.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fastsafetensors-0.4.0.dist-info/METADATA": [
+        "fastsafetensors",
+        "0.4.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/filelock-4.0.1.dist-info/METADATA": [
+        "filelock",
+        "4.0.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/flashinfer_cubin-0.6.18.post1.dist-info/METADATA": [
+        "flashinfer-cubin",
+        "0.6.18.post1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/flashinfer_jit_cache-0.6.18.post1+cu130.dist-info/METADATA": [
+        "flashinfer-jit-cache",
+        "0.6.18.post1+cu130"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/flashinfer_python-0.6.18.post1.dist-info/METADATA": [
+        "flashinfer-python",
+        "0.6.18.post1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/frozenlist-1.8.0.dist-info/METADATA": [
+        "frozenlist",
+        "1.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/fsspec-2026.9.0.dist-info/METADATA": [
+        "fsspec",
+        "2026.9.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_api_core-2.34.0.dist-info/METADATA": [
+        "google-api-core",
+        "2.34.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_auth-2.58.0.dist-info/METADATA": [
+        "google-auth",
+        "2.58.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_cloud_bigtable-2.46.0.dist-info/METADATA": [
+        "google-cloud-bigtable",
+        "2.46.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_cloud_core-2.7.0.dist-info/METADATA": [
+        "google-cloud-core",
+        "2.7.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_cloud_monitoring-2.31.0.dist-info/METADATA": [
+        "google-cloud-monitoring",
+        "2.31.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_cloud_storage-3.14.1.dist-info/METADATA": [
+        "google-cloud-storage",
+        "3.14.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_crc32c-1.8.0.dist-info/METADATA": [
+        "google-crc32c",
+        "1.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/google_resumable_media-2.10.2.dist-info/METADATA": [
+        "google-resumable-media",
+        "2.10.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/googleapis_common_protos-1.75.3.dist-info/METADATA": [
+        "googleapis-common-protos",
+        "1.75.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/grpc_google_iam_v1-0.14.5.dist-info/METADATA": [
+        "grpc-google-iam-v1",
+        "0.14.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/grpcio-1.84.0.dist-info/METADATA": [
+        "grpcio",
+        "1.84.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/grpcio_status-1.84.0.dist-info/METADATA": [
+        "grpcio-status",
+        "1.84.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/h11-0.16.0.dist-info/METADATA": [
+        "h11",
+        "0.16.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/hf_xet-1.6.0.dist-info/METADATA": [
+        "hf-xet",
+        "1.6.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/httpcore-1.0.9.dist-info/METADATA": [
+        "httpcore",
+        "1.0.9"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/httpcore2-2.13.0.dist-info/METADATA": [
+        "httpcore2",
+        "2.13.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/httptools-0.8.0.dist-info/METADATA": [
+        "httptools",
+        "0.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/httpx-0.28.1.dist-info/METADATA": [
+        "httpx",
+        "0.28.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/httpx2-2.13.0.dist-info/METADATA": [
+        "httpx2",
+        "2.13.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/huggingface_hub-1.32.0.dist-info/METADATA": [
+        "huggingface_hub",
+        "1.32.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/humanize-4.16.0.dist-info/METADATA": [
+        "humanize",
+        "4.16.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/humming_kernels-0.1.12.dist-info/METADATA": [
+        "humming-kernels",
+        "0.1.12"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/idna-3.20.dist-info/METADATA": [
+        "idna",
+        "3.20"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/ijson-3.5.1.dist-info/METADATA": [
+        "ijson",
+        "3.5.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/importlib_metadata-8.7.1.dist-info/METADATA": [
+        "importlib_metadata",
+        "8.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/iniconfig-2.3.0.dist-info/METADATA": [
+        "iniconfig",
+        "2.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/instanttensor-0.2.0.dist-info/METADATA": [
+        "instanttensor",
+        "0.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/interegular-0.3.3.dist-info/METADATA": [
+        "interegular",
+        "0.3.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/isodate-0.7.2.dist-info/METADATA": [
+        "isodate",
+        "0.7.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/jinja2-3.1.6.dist-info/METADATA": [
+        "Jinja2",
+        "3.1.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/jiter-0.17.0.dist-info/METADATA": [
+        "jiter",
+        "0.17.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/jmespath-1.1.0.dist-info/METADATA": [
+        "jmespath",
+        "1.1.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/jsonschema-4.26.0.dist-info/METADATA": [
+        "jsonschema",
+        "4.26.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/jsonschema_specifications-2025.9.1.dist-info/METADATA": [
+        "jsonschema-specifications",
+        "2025.9.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/lark-1.2.2.dist-info/METADATA": [
+        "lark",
+        "1.2.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/llguidance-1.7.6.dist-info/METADATA": [
+        "llguidance",
+        "1.7.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/llvmlite-0.47.0.dist-info/METADATA": [
+        "llvmlite",
+        "0.47.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/lm_format_enforcer-0.11.3.dist-info/METADATA": [
+        "lm-format-enforcer",
+        "0.11.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/lmcache-0.5.5.dist-info/METADATA": [
+        "lmcache",
+        "0.5.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/loguru-0.7.3.dist-info/METADATA": [
+        "loguru",
+        "0.7.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/markdown_it_py-4.2.0.dist-info/METADATA": [
+        "markdown-it-py",
+        "4.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/markupsafe-3.0.3.dist-info/METADATA": [
+        "MarkupSafe",
+        "3.0.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mcp-2.2.0.dist-info/METADATA": [
+        "mcp",
+        "2.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mcp_types-2.2.0.dist-info/METADATA": [
+        "mcp-types",
+        "2.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mdurl-0.1.2.dist-info/METADATA": [
+        "mdurl",
+        "0.1.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mistral_common-1.11.7.dist-info/METADATA": [
+        "mistral_common",
+        "1.11.7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/ml_dtypes-0.6.0.dist-info/METADATA": [
+        "ml_dtypes",
+        "0.6.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/model_hosting_container_standards-0.1.16.dist-info/METADATA": [
+        "model-hosting-container-standards",
+        "0.1.16"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/modelscope-1.37.1.dist-info/METADATA": [
+        "modelscope",
+        "1.37.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mooncake_transfer_engine_cuda13-0.3.13.post1.dist-info/METADATA": [
+        "mooncake-transfer-engine-cuda13",
+        "0.3.13.post1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/mpmath-1.3.0.dist-info/METADATA": [
+        "mpmath",
+        "1.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/msal-1.39.0.dist-info/METADATA": [
+        "msal",
+        "1.39.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/msal_extensions-1.3.1.dist-info/METADATA": [
+        "msal-extensions",
+        "1.3.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/msgpack-1.2.2.dist-info/METADATA": [
+        "msgpack",
+        "1.2.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/msgspec-0.21.1.dist-info/METADATA": [
+        "msgspec",
+        "0.21.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/multidict-6.9.1.dist-info/METADATA": [
+        "multidict",
+        "6.9.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nccl4py-0.5.0.dist-info/METADATA": [
+        "nccl4py",
+        "0.5.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/networkx-3.7.dist-info/METADATA": [
+        "networkx",
+        "3.7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/ninja-1.13.2.dist-info/METADATA": [
+        "ninja",
+        "1.13.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nixl-1.4.1.dist-info/METADATA": [
+        "nixl",
+        "1.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nixl_cu12-1.4.1.dist-info/METADATA": [
+        "nixl-cu12",
+        "1.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nixl_cu13-1.4.1.dist-info/METADATA": [
+        "nixl-cu13",
+        "1.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/numba-0.65.0.dist-info/METADATA": [
+        "numba",
+        "0.65.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/numpy-2.2.6.dist-info/METADATA": [
+        "numpy",
+        "2.2.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cublas-13.1.1.3.dist-info/METADATA": [
+        "nvidia-cublas",
+        "13.1.1.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_cccl-13.3.4.3.1.dist-info/METADATA": [
+        "nvidia-cuda-cccl",
+        "13.3.4.3.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_crt-13.4.92.dist-info/METADATA": [
+        "nvidia-cuda-crt",
+        "13.4.92"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_cupti-13.0.85.dist-info/METADATA": [
+        "nvidia-cuda-cupti",
+        "13.0.85"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_nvcc-13.4.92.dist-info/METADATA": [
+        "nvidia-cuda-nvcc",
+        "13.4.92"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_nvdisasm-13.4.92.dist-info/METADATA": [
+        "nvidia-cuda-nvdisasm",
+        "13.4.92"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_nvrtc-13.0.88.dist-info/METADATA": [
+        "nvidia-cuda-nvrtc",
+        "13.0.88"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cuda_runtime-13.0.96.dist-info/METADATA": [
+        "nvidia-cuda-runtime",
+        "13.0.96"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cudnn_cu13-9.20.0.48.dist-info/METADATA": [
+        "nvidia-cudnn-cu13",
+        "9.20.0.48"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cudnn_frontend-1.29.0.dist-info/METADATA": [
+        "nvidia-cudnn-frontend",
+        "1.29.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cufft-12.0.0.61.dist-info/METADATA": [
+        "nvidia-cufft",
+        "12.0.0.61"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cufile-1.15.1.6.dist-info/METADATA": [
+        "nvidia-cufile",
+        "1.15.1.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_curand-10.4.0.35.dist-info/METADATA": [
+        "nvidia-curand",
+        "10.4.0.35"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cusolver-12.0.4.66.dist-info/METADATA": [
+        "nvidia-cusolver",
+        "12.0.4.66"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cusparse-12.6.3.3.dist-info/METADATA": [
+        "nvidia-cusparse",
+        "12.6.3.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cusparselt_cu13-0.8.1.dist-info/METADATA": [
+        "nvidia-cusparselt-cu13",
+        "0.8.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl-4.7.1.dist-info/METADATA": [
+        "nvidia-cutlass-dsl",
+        "4.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_libs_base-4.7.1.dist-info/METADATA": [
+        "nvidia-cutlass-dsl-libs-base",
+        "4.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_libs_core-4.7.1.dist-info/METADATA": [
+        "nvidia-cutlass-dsl-libs-core",
+        "4.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_libs_cu12-4.7.1.dist-info/METADATA": [
+        "nvidia-cutlass-dsl-libs-cu12",
+        "4.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_libs_cu13-4.7.1.dist-info/METADATA": [
+        "nvidia-cutlass-dsl-libs-cu13",
+        "4.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_ml_py-13.610.43.dist-info/METADATA": [
+        "nvidia-ml-py",
+        "13.610.43"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_nccl_cu13-2.30.7.dist-info/METADATA": [
+        "nvidia-nccl-cu13",
+        "2.30.7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_nvjitlink-13.4.92.dist-info/METADATA": [
+        "nvidia-nvjitlink",
+        "13.4.92"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_nvshmem_cu13-3.4.5.dist-info/METADATA": [
+        "nvidia-nvshmem-cu13",
+        "3.4.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_nvtx-13.0.85.dist-info/METADATA": [
+        "nvidia-nvtx",
+        "13.0.85"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvidia_nvvm-13.4.92.dist-info/METADATA": [
+        "nvidia-nvvm",
+        "13.4.92"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/nvtx-0.2.15.dist-info/METADATA": [
+        "nvtx",
+        "0.2.15"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/openai-3.16.2.dist-info/METADATA": [
+        "openai",
+        "3.16.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/openai_harmony-0.0.8.dist-info/METADATA": [
+        "openai-harmony",
+        "0.0.8"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opencv_python_headless-5.0.0.93.dist-info/METADATA": [
+        "opencv-python-headless",
+        "5.0.0.93"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_api-1.40.0.dist-info/METADATA": [
+        "opentelemetry-api",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp-1.40.0.dist-info/METADATA": [
+        "opentelemetry-exporter-otlp",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp_proto_common-1.40.0.dist-info/METADATA": [
+        "opentelemetry-exporter-otlp-proto-common",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp_proto_grpc-1.40.0.dist-info/METADATA": [
+        "opentelemetry-exporter-otlp-proto-grpc",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_otlp_proto_http-1.40.0.dist-info/METADATA": [
+        "opentelemetry-exporter-otlp-proto-http",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_exporter_prometheus-0.61b0.dist-info/METADATA": [
+        "opentelemetry-exporter-prometheus",
+        "0.61b0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_proto-1.40.0.dist-info/METADATA": [
+        "opentelemetry-proto",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_sdk-1.40.0.dist-info/METADATA": [
+        "opentelemetry-sdk",
+        "1.40.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_semantic_conventions-0.61b0.dist-info/METADATA": [
+        "opentelemetry-semantic-conventions",
+        "0.61b0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/opentelemetry_semantic_conventions_ai-0.5.1.dist-info/METADATA": [
+        "opentelemetry-semantic-conventions-ai",
+        "0.5.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/outlines_core-0.2.14.dist-info/METADATA": [
+        "outlines_core",
+        "0.2.14"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/packaging-26.3.dist-info/METADATA": [
+        "packaging",
+        "26.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/partial_json_parser-0.2.1.1.post7.dist-info/METADATA": [
+        "partial-json-parser",
+        "0.2.1.1.post7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pillow-12.3.0.dist-info/METADATA": [
+        "pillow",
+        "12.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pip-26.2.1.dist-info/METADATA": [
+        "pip",
+        "26.2.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pluggy-1.6.0.dist-info/METADATA": [
+        "pluggy",
+        "1.6.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/prometheus_client-0.24.1.dist-info/METADATA": [
+        "prometheus_client",
+        "0.24.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/prometheus_fastapi_instrumentator-8.1.0.dist-info/METADATA": [
+        "prometheus-fastapi-instrumentator",
+        "8.1.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/propcache-0.5.4.dist-info/METADATA": [
+        "propcache",
+        "0.5.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/proto_plus-1.28.4.dist-info/METADATA": [
+        "proto-plus",
+        "1.28.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/protobuf-6.33.6.dist-info/METADATA": [
+        "protobuf",
+        "6.33.6"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/psutil-7.2.2.dist-info/METADATA": [
+        "psutil",
+        "7.2.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/py_cpuinfo-9.0.0.dist-info/METADATA": [
+        "py-cpuinfo",
+        "9.0.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pyasn1-0.6.4.dist-info/METADATA": [
+        "pyasn1",
+        "0.6.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pyasn1_modules-0.4.2.dist-info/METADATA": [
+        "pyasn1_modules",
+        "0.4.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pybase64-1.5.0.dist-info/METADATA": [
+        "pybase64",
+        "1.5.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pycountry-26.2.16.dist-info/METADATA": [
+        "pycountry",
+        "26.2.16"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pycparser-3.0.dist-info/METADATA": [
+        "pycparser",
+        "3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pydantic-2.13.5.dist-info/METADATA": [
+        "pydantic",
+        "2.13.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pydantic_core-2.46.5.dist-info/METADATA": [
+        "pydantic_core",
+        "2.46.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pydantic_extra_types-2.11.1.dist-info/METADATA": [
+        "pydantic-extra-types",
+        "2.11.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pydantic_settings-2.15.0.dist-info/METADATA": [
+        "pydantic-settings",
+        "2.15.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pygments-2.21.0.dist-info/METADATA": [
+        "Pygments",
+        "2.21.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pyjwt-2.14.0.dist-info/METADATA": [
+        "PyJWT",
+        "2.14.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pynvvideocodec-2.0.4.dist-info/METADATA": [
+        "pynvvideocodec",
+        "2.0.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pytest-9.1.1.dist-info/METADATA": [
+        "pytest",
+        "9.1.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/python_dateutil-2.9.0.post0.dist-info/METADATA": [
+        "python-dateutil",
+        "2.9.0.post0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/python_dotenv-1.2.3.dist-info/METADATA": [
+        "python-dotenv",
+        "1.2.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/python_json_logger-4.2.0.dist-info/METADATA": [
+        "python-json-logger",
+        "4.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/python_multipart-0.0.32.dist-info/METADATA": [
+        "python-multipart",
+        "0.0.32"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pyyaml-6.0.3.dist-info/METADATA": [
+        "PyYAML",
+        "6.0.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/pyzmq-27.2.0.dist-info/METADATA": [
+        "pyzmq",
+        "27.2.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/quack_kernels-0.6.5.dist-info/METADATA": [
+        "quack-kernels",
+        "0.6.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/redis-8.1.0.dist-info/METADATA": [
+        "redis",
+        "8.1.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/referencing-0.37.0.dist-info/METADATA": [
+        "referencing",
+        "0.37.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/regex-2026.9.10.dist-info/METADATA": [
+        "regex",
+        "2026.9.10"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/requests-2.34.2.dist-info/METADATA": [
+        "requests",
+        "2.34.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/rich-15.0.0.dist-info/METADATA": [
+        "rich",
+        "15.0.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/rich_toolkit-0.20.5.dist-info/METADATA": [
+        "rich-toolkit",
+        "0.20.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/rignore-0.8.1.dist-info/METADATA": [
+        "rignore",
+        "0.8.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/rpds_py-2026.6.3.dist-info/METADATA": [
+        "rpds-py",
+        "2026.6.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/runai_model_streamer-0.16.1.dist-info/METADATA": [
+        "runai-model-streamer",
+        "0.16.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/runai_model_streamer_azure-0.16.1.dist-info/METADATA": [
+        "runai-model-streamer-azure",
+        "0.16.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/runai_model_streamer_gcs-0.16.1.dist-info/METADATA": [
+        "runai-model-streamer-gcs",
+        "0.16.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/runai_model_streamer_s3-0.16.1.dist-info/METADATA": [
+        "runai-model-streamer-s3",
+        "0.16.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/s3transfer-0.19.2.dist-info/METADATA": [
+        "s3transfer",
+        "0.19.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/safetensors-0.8.0.dist-info/METADATA": [
+        "safetensors",
+        "0.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sentencepiece-0.2.2.dist-info/METADATA": [
+        "sentencepiece",
+        "0.2.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sentry_sdk-2.69.2.dist-info/METADATA": [
+        "sentry-sdk",
+        "2.69.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/setproctitle-1.3.7.dist-info/METADATA": [
+        "setproctitle",
+        "1.3.7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/setuptools-80.10.2.dist-info/METADATA": [
+        "setuptools",
+        "80.10.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/setuptools_scm-10.2.3.dist-info/METADATA": [
+        "setuptools-scm",
+        "10.2.3"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/shellingham-1.5.4.dist-info/METADATA": [
+        "shellingham",
+        "1.5.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/six-1.17.0.dist-info/METADATA": [
+        "six",
+        "1.17.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sniffio-1.3.1.dist-info/METADATA": [
+        "sniffio",
+        "1.3.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sortedcontainers-2.4.0.dist-info/METADATA": [
+        "sortedcontainers",
+        "2.4.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sse_starlette-3.4.11.dist-info/METADATA": [
+        "sse-starlette",
+        "3.4.11"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/starlette-1.6.0.dist-info/METADATA": [
+        "starlette",
+        "1.6.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/supervisor-4.3.0.dist-info/METADATA": [
+        "supervisor",
+        "4.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/sympy-1.14.0.dist-info/METADATA": [
+        "sympy",
+        "1.14.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tabulate-0.10.0.dist-info/METADATA": [
+        "tabulate",
+        "0.10.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tiktoken-0.14.0.dist-info/METADATA": [
+        "tiktoken",
+        "0.14.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tilelang-0.1.12.dist-info/METADATA": [
+        "tilelang",
+        "0.1.12"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/timm-1.0.29.dist-info/METADATA": [
+        "timm",
+        "1.0.29"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tokenizers-0.23.2.dist-info/METADATA": [
+        "tokenizers",
+        "0.23.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tokenspeed_mla-0.1.8.dist-info/METADATA": [
+        "tokenspeed-mla",
+        "0.1.8"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tokenspeed_triton-3.8.10.post20260920.dist-info/METADATA": [
+        "tokenspeed-triton",
+        "3.8.10.post20260920"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/torch-2.13.0+cu130.dist-info/METADATA": [
+        "torch",
+        "2.13.0+cu130"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/torch_c_dlpack_ext-0.1.5.dist-info/METADATA": [
+        "torch_c_dlpack_ext",
+        "0.1.5"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/torchaudio-2.11.0+cu130.dist-info/METADATA": [
+        "torchaudio",
+        "2.11.0+cu130"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/torchcodec-0.16.0+cu130.dist-info/METADATA": [
+        "torchcodec",
+        "0.16.0+cu130"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/torchvision-0.28.0+cu130.dist-info/METADATA": [
+        "torchvision",
+        "0.28.0+cu130"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/tqdm-4.70.1.dist-info/METADATA": [
+        "tqdm",
+        "4.70.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/transformers-5.17.0.dist-info/METADATA": [
+        "transformers",
+        "5.17.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/triton-3.7.1.dist-info/METADATA": [
+        "triton",
+        "3.7.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/truststore-0.10.4.dist-info/METADATA": [
+        "truststore",
+        "0.10.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/typer-0.27.2.dist-info/METADATA": [
+        "typer",
+        "0.27.2"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/typing_extensions-4.16.0.dist-info/METADATA": [
+        "typing_extensions",
+        "4.16.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/typing_inspection-0.4.4.dist-info/METADATA": [
+        "typing-inspection",
+        "0.4.4"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/urllib3-2.8.0.dist-info/METADATA": [
+        "urllib3",
+        "2.8.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/uv-0.12.17.dist-info/METADATA": [
+        "uv",
+        "0.12.17"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/uvicorn-0.53.0.dist-info/METADATA": [
+        "uvicorn",
+        "0.53.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/uvloop-0.22.1.dist-info/METADATA": [
+        "uvloop",
+        "0.22.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/vcs_versioning-2.4.1.dist-info/METADATA": [
+        "vcs-versioning",
+        "2.4.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/vllm-0.30.0.dist-info/METADATA": [
+        "vllm",
+        "0.30.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/watchfiles-1.3.0.dist-info/METADATA": [
+        "watchfiles",
+        "1.3.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/websockets-17.1.dist-info/METADATA": [
+        "websockets",
+        "17.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/xgrammar-0.2.7.dist-info/METADATA": [
+        "xgrammar",
+        "0.2.7"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/yarl-1.25.1.dist-info/METADATA": [
+        "yarl",
+        "1.25.1"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/z3_solver-4.15.4.0.dist-info/METADATA": [
+        "z3-solver",
+        "4.15.4.0"
+      ],
+      "/usr/local/lib/python3.12/dist-packages/zipp-4.1.0.dist-info/METADATA": [
+        "zipp",
+        "4.1.0"
+      ]
+    },
+    "package_paths": [],
+    "roots": {
+      "/usr/lib/python3/dist-packages": {
+        "entries": 940,
+        "sha256": "60047dea12a0a05e3a1af059ff1eb0673b9302728dbd2b650e4cbce4d59ce598"
+      },
+      "/usr/local/lib/python3.12/dist-packages": {
+        "entries": 159978,
+        "sha256": "2204fc560371211aebfe4a529bbca797da17595ae006dec459056fd15b4ec954"
+      }
+    },
+    "startup_dirs": [
+      "/usr/lib/python3.12"
+    ],
+    "startup_hooks": {
+      "/etc/python3.12/sitecustomize.py": "43d81125d92376b1a69d53a71126a041cc9a18d8080e92dea0a2ae23be138b1e",
+      "/usr/lib/python3.12/__pycache__/sitecustomize.cpython-312.pyc": "2b3b3954134137f6b5b434fb09a57402124a54c9c6568e6c1d9dc4924a0cb59a",
+      "/usr/lib/python3.12/sitecustomize.py": "link:/etc/python3.12/sitecustomize.py:43d81125d92376b1a69d53a71126a041cc9a18d8080e92dea0a2ae23be138b1e",
+      "/usr/local/lib/python3.12/dist-packages/distutils-precedence.pth": "2638ce9e2500e572a5e0de7faed6661eb569d1b696fcba07b0dd223da5f5d224",
+      "/usr/local/lib/python3.12/dist-packages/nvidia_cutlass_dsl_packages.pth": "cc710b99ddb3d76361a70461461d274212a979d00c381d821fce5bb3ad9cf246"
+    },
+    "vllm_plugins": [
+      [
+        "/usr/local/lib/python3.12/dist-packages/vllm-0.30.0.dist-info/entry_points.txt",
+        "vllm.general_plugins",
+        "lora_filesystem_resolver",
+        "vllm.plugins.lora_resolvers.filesystem_resolver:register_filesystem_resolver"
+      ],
+      [
+        "/usr/local/lib/python3.12/dist-packages/vllm-0.30.0.dist-info/entry_points.txt",
+        "vllm.general_plugins",
+        "lora_hf_hub_resolver",
+        "vllm.plugins.lora_resolvers.hf_hub_resolver:register_hf_hub_resolver"
+      ]
+    ]
+  },
+  "schema_version": 4,
+  "source_revision": "ced6857afa0ea7b2e3f0846a62e1394e90f15607"
+}

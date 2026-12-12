@@ -90,6 +90,11 @@ OWNER="${PERF_OWNER:-$(python3 -c 'import secrets; print(secrets.token_hex(16))'
 [[ "$OWNER" =~ ^[0-9a-f]{32}$ ]] || { echo 'invalid performance owner token' >&2; exit 2; }
 CONTAINER="perfval-${OWNER}"
 STARTED=0 SAMPLE_PID=''
+NATIVE_LANE="$(dirname "$0")/../cert/native_lane.py"
+if [[ "${CERT_MODE:-docker}" == native ]]; then
+  # shellcheck source=../cert/native_python.sh
+  source "$(dirname "$NATIVE_LANE")/native_python.sh"
+fi
 # Called by the EXIT trap.
 # shellcheck disable=SC2329
 cleanup() {
@@ -97,7 +102,10 @@ cleanup() {
   trap - EXIT INT TERM
   set +e
   if [[ -n "$SAMPLE_PID" ]]; then kill "$SAMPLE_PID" 2>/dev/null; wait "$SAMPLE_PID" 2>/dev/null; fi
-  if ((STARTED)); then
+  if ((STARTED)) && [[ "${CERT_MODE:-docker}" == native ]]; then
+    cert_native_python "$NATIVE_LANE" logs > "$OUT/vllm.log" || rc=1
+    cert_native_python "$NATIVE_LANE" stop > "$OUT/server-stop.txt" || rc=1
+  elif ((STARTED)); then
     remaining="$(docker ps -a --filter "label=metrum.cert.owner=$OWNER" --format '{{.ID}}')" || rc=1
     if [[ -n "$remaining" ]]; then
       owner="$(docker inspect --format '{{index .Config.Labels "metrum.cert.owner"}}' "$CONTAINER" 2>/dev/null)" || owner=''
@@ -130,6 +138,11 @@ serve() {
   hub="$(realpath "$hub")"
   [[ "$hub" != *:* && "$hub" != *$'\n'* ]] || { echo 'invalid hub cache path' >&2; return 1; }
   STARTED=1
+  if [[ "${CERT_MODE:-docker}" == native ]]; then
+    cert_native_python "$NATIVE_LANE" start > "$OUT/container.id" || return 1
+    curl -fsS http://127.0.0.1:8000/v1/models > "$OUT/models.json" || return 1
+    return
+  fi
   docker run -d --name "$CONTAINER" --label "metrum.cert.owner=$OWNER" --gpus "device=$CUDA_VISIBLE_DEVICES" --ipc=host \
     -p 127.0.0.1:8000:8000 "${offline[@]}" "${token[@]}" \
     -v "$hub:/root/.cache/huggingface/hub" \

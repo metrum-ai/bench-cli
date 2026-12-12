@@ -46,6 +46,8 @@ def run_selected(argv, case):
         return True
     if len(argv) >= 5 and argv[:3] == ["cargo", "--locked", "xtask"] and argv[3] == "serve":
         return True  # modality server setup; never a sibling measurement workload
+    if argv == ["cert_native_python", str(Path(__file__).resolve().with_name("native_lane.py")), "start"]:
+        return True  # Native live-modality setup; its measured runner is dispatched separately.
     if len(argv) < 2 or Path(argv[1]).name not in RUNNERS:
         raise ValueError("selected-case execution requires a known case runner")
     return case in RUNNERS[Path(argv[1]).name]

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Metrum AI, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-//! Docker serving commands driven by the checked-in campaign smoke data.
+//! Serving commands driven by the checked-in campaign smoke data.
 
 use anyhow::{bail, Context, Result};
 use chrono::{SecondsFormat, Utc};
@@ -58,6 +58,18 @@ pub struct ServeArgs {
     /// Attach a random certification ownership token to the container.
     #[arg(long)]
     cert_owner: Option<String>,
+    /// Select Docker or a native runtime with verified provenance.
+    #[arg(long, default_value = "docker", value_parser = ["docker", "native"])]
+    mode: String,
+    /// Pinned native engine identity and optional wheel manifest.
+    #[arg(long)]
+    native_config: Option<PathBuf>,
+    /// Exact native engine argument vector encoded as a JSON string array.
+    #[arg(long, conflicts_with = "args")]
+    native_args_json: Option<String>,
+    /// Dedicated directory for native process ownership, logs and evidence.
+    #[arg(long)]
+    native_state_dir: Option<PathBuf>,
     /// Disable model downloads inside the server container.
     #[arg(long)]
     offline: bool,
@@ -440,6 +452,169 @@ fn wait_ready(client: &Client, port: u16, name: &str, timeout: Duration) -> Resu
     }
 }
 
+fn run_native(
+    args: &ServeArgs,
+    config: &Config,
+    model: &str,
+    image: &str,
+    server_args: &[String],
+) -> Result<()> {
+    let state = args
+        .native_state_dir
+        .as_ref()
+        .context("native serving requires --native-state-dir")?;
+    let owner = args
+        .cert_owner
+        .as_ref()
+        .context("native serving requires --cert-owner")?;
+    let operation = args.operation.as_str();
+    let python = ["/usr/local/bin/python3", "/usr/bin/python3"]
+        .into_iter()
+        .find(|path| std::path::Path::new(path).is_file())
+        .context("native serving requires a system Python interpreter")?;
+    let mut command = Command::new(python);
+    command.env_clear();
+    for key in [
+        "HOME",
+        "CUDA_VISIBLE_DEVICES",
+        "HF_HOME",
+        "HF_HUB_CACHE",
+        "HF_HUB_OFFLINE",
+        "HF_TOKEN",
+        "HF_HUB_DISABLE_XET",
+        "OMP_NUM_THREADS",
+        "NVIDIA_VISIBLE_DEVICES",
+        "NVIDIA_DRIVER_CAPABILITIES",
+        "POD_NAME",
+        "CERT_NATIVE_OCI_LAYOUT",
+    ] {
+        if let Some(value) = env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    command
+        .env("PATH", "/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin")
+        .env("LANG", "C.UTF-8")
+        .args(["-I", "-S"])
+        .arg(args.root.join("scripts/validation/cert/native_server.py"))
+        .arg(if operation == "print" {
+            "start"
+        } else {
+            operation
+        })
+        .arg("--state-dir")
+        .arg(state)
+        .args(["--owner", owner, "--port", &args.port.to_string()]);
+    if matches!(operation, "print" | "start") {
+        let identity = args
+            .native_config
+            .as_ref()
+            .context("native launch requires --native-config")?;
+        let revision = args
+            .model_revision
+            .as_deref()
+            .context("native launch requires --model-revision")?;
+        command.arg("--config").arg(identity).args([
+            "--image",
+            image,
+            "--model",
+            model,
+            "--revision",
+            revision,
+            "--modality",
+            &config.modality,
+            "--timeout",
+            &args.ready_timeout_seconds.to_string(),
+            "--",
+        ]);
+        let mut flags = server_args.to_vec();
+        // The smoke image-generation configuration describes the Docker internal port.
+        if args.args.is_none() && args.native_args_json.is_none() && config.modality == "imagegen" {
+            if let Some(index) = flags.windows(2).position(|pair| pair == ["--port", "8000"]) {
+                flags.drain(index..index + 2);
+            }
+        }
+        command.args(flags);
+        for item in &config.env {
+            let (key, value) = item
+                .split_once('=')
+                .context("invalid serving environment")?;
+            if key != "OMP_NUM_THREADS" {
+                bail!("unsupported native serving environment key {key}");
+            }
+            command.env(key, value);
+        }
+        if args.offline {
+            command.env("HF_HUB_OFFLINE", "1");
+        }
+        if args.hub_cache_only {
+            command.env("HF_HUB_CACHE", hf_cache_path());
+        }
+    }
+    if operation == "print" {
+        println!(
+            "{} {}",
+            python,
+            command
+                .get_args()
+                .map(|arg| shell_quote(&arg.to_string_lossy()))
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        return Ok(());
+    }
+    let native_sut = || -> Result<Value> {
+        let evidence: Value =
+            serde_json::from_slice(&fs::read(state.join("native-provenance.json"))?)?;
+        let mut sut = sut_json(SutInput {
+            config,
+            image,
+            model,
+            args: server_args,
+            docker: &[],
+            sources: if args.sources.is_empty() {
+                &config.sources
+            } else {
+                &args.sources
+            },
+            notes: args.notes.as_deref().unwrap_or(&config.notes),
+            revision: args.model_revision.as_deref(),
+        })?;
+        sut["runtime"] = json!({"name":evidence["engine"], "version":evidence["version"],
+                                "config":format!("native {}", server_args.join(" "))});
+        sut["extra"]["native_provenance"] = json!(serde_json::to_string(&evidence)?);
+        Ok(sut)
+    };
+    if operation == "sut" {
+        println!("{}", serde_json::to_string_pretty(&native_sut()?)?);
+        return Ok(());
+    }
+    if operation == "logs" {
+        if let Some(path) = &args.logs_output {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            command.stdout(fs::File::create(path)?);
+        }
+    }
+    let status = command.status().context("invoke native server lifecycle")?;
+    if !status.success() {
+        bail!("native server {operation} exited with {status}");
+    }
+    if operation == "start" {
+        let output = env::var_os("SERVE_OUT")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| state.clone());
+        fs::create_dir_all(&output)?;
+        fs::write(
+            output.join("sut.json"),
+            format!("{}\n", serde_json::to_string_pretty(&native_sut()?)?),
+        )?;
+        println!("ready {} {} on port {}", config.modality, model, args.port);
+    }
+    Ok(())
+}
+
 pub fn run(args: ServeArgs) -> Result<()> {
     let config = load_config(&args)?;
     let model = args.model.as_deref().unwrap_or(&config.model);
@@ -454,6 +629,13 @@ pub fn run(args: ServeArgs) -> Result<()> {
                 .collect::<Vec<_>>()
         })
         .unwrap_or_else(|| config.args.clone());
+    if let Some(encoded) = &args.native_args_json {
+        if args.mode != "native" {
+            bail!("--native-args-json requires --mode native");
+        }
+        server_args =
+            serde_json::from_str(encoded).context("invalid --native-args-json string array")?;
+    }
     if let Some(revision) = &args.model_revision {
         if revision.len() != 40
             || !revision
@@ -468,7 +650,9 @@ pub fn run(args: ServeArgs) -> Result<()> {
         {
             bail!("--model-revision conflicts with a revision in --args");
         }
-        server_args.extend(["--revision".into(), revision.clone()]);
+        if args.mode == "docker" {
+            server_args.extend(["--revision".into(), revision.clone()]);
+        }
     }
     validate_overrides(
         &config,
@@ -505,9 +689,15 @@ pub fn run(args: ServeArgs) -> Result<()> {
         {
             bail!("--cert-owner must be a 32-character lowercase hexadecimal token");
         }
-        if !args.no_replace || args.container_name.is_none() {
+        if args.mode == "docker" && (!args.no_replace || args.container_name.is_none()) {
             bail!("--cert-owner requires --no-replace and an explicit --container-name");
         }
+    }
+    if args.mode == "native" {
+        return run_native(&args, &config, model, image, &server_args);
+    }
+    if args.native_config.is_some() || args.native_state_dir.is_some() {
+        bail!("native serving options require --mode native");
     }
     let docker = docker_args(
         &config,
@@ -694,6 +884,10 @@ mod tests {
             model_revision: None,
             cert_owner: None,
             offline: false,
+            mode: "docker".into(),
+            native_state_dir: None,
+            native_config: None,
+            native_args_json: None,
         }
     }
 

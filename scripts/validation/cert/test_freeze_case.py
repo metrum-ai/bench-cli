@@ -11,6 +11,7 @@ import freeze_case
 import selected_set
 from build_role_test_fixture import bind, bind_variant
 from execution_evidence import digest
+from test_native_oci_reference import OciFixture
 
 
 class FreezeCaseTests(unittest.TestCase):
@@ -47,6 +48,56 @@ class FreezeCaseTests(unittest.TestCase):
                 Path(frozen['feature_variant_tokenizer']['origin']['checksum']['path']).write_text('changed')
                 with self.assertRaises(ValueError):
                     freeze_case.case_launcher.preflight(frozen)
+
+    def test_freeze_records_independently_verified_oci_engine_reference(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            image = OciFixture(root / 'oci')
+            reference = image.ref_path
+            ref = image.reference
+            binary = root / "candidate"
+            binary.write_text("#!/bin/sh\nexit 0\n")
+            binary.chmod(0o755)
+            pin = freeze_case.pin(binary)
+            fixture = bind({"candidate_sha": "a" * 40, "candidate": pin}, root)
+            config = {"mode": "native", "model": "Qwen/Qwen3-8B", "revision": "b" * 40, "image": ref["image"],
+                      "port": 8000, "proxy_port": 8001, "owner": "fixture", "evidence_link": "fixture",
+                      "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"],
+                      "prompt_sets": {"default": pin},
+                      "native": {"engine": ref["engine"], "version": ref["distributions"]["vllm"]["version"], "source_revision": ref["source_revision"],
+                                 "oci_reference": freeze_case.pin(reference)}}
+            case = "BC-GPU-001"
+            catalog = root / "catalog.csv"
+            catalog.write_text(f"ID,Tier,Parallel group\n{case},RC-GPU,G1\n")
+            selection = root / "selection.json"
+            selection.write_text(json.dumps({"candidate_sha": "a" * 40, "catalog_sha256": digest(catalog),
+                                             "selected": {case: ["core"]}}))
+            lane = root / "lane.json"
+            lane.write_text(json.dumps({"candidate_sha": "a" * 40, "candidate_binary_sha256": pin["sha256"],
+                                        "baseline_binary_sha256": pin["sha256"], "lanes": {"G1": config}}))
+            sut = root / "sut.json"
+            sut.write_text(json.dumps({"host_os": "Linux", "memory_gb": 128, "gpu": {"memory_gb": 48}}))
+            args = SimpleNamespace(build_receipt=Path(fixture["build_receipt"]["path"]), selection=selection,
+                                   catalog=catalog, case=case, lane_manifest=lane, candidate=binary, baseline=binary,
+                                   sut=sut, tokenizer=binary, tokenizer_revision="b" * 40, all_smi=binary, input=[],
+                                   native_oci_layout=image.layout, command_json=None, out=root / "frozen.json", run_out=root / "run")
+            with patch("tokenizer_probe.probe"):
+                manifest = freeze_case.freeze(args)
+            self.assertIn(config["native"]["oci_reference"], manifest["inputs"])
+            self.assertEqual(manifest["native_oci_reference"],
+                             {"image": ref["image"], "engine": ref["engine"], "platform": ref["platform"],
+                              "sha256": digest(reference)})
+
+    def test_reviewed_stock_image_freezes_with_hashed_hooks(self):
+        import native_oci_reference as oci
+        reference = Path(__file__).with_name('references') / 'vllm-0.30.0-linux-amd64.json'
+        ref = json.loads(reference.read_text())
+        config = {'engine': ref['engine'], 'version': ref['distributions']['vllm']['version'],
+                  'source_revision': ref['source_revision'], 'oci_reference': freeze_case.pin(reference)}
+        self.assertEqual(oci.freeze_binding(ref['image'], config)['sha256'], oci.hashed(reference))
+        hooks = ref['python_environment']['allowed_hooks']
+        self.assertTrue(any(path.endswith('/distutils-precedence.pth') for path in hooks))
+        self.assertTrue(any(path.endswith('/sitecustomize.py') for path in hooks))
 
     def test_freeze_and_complete_set_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:

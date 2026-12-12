@@ -17,6 +17,7 @@ import case_dispatch
 import g3_checks
 import g6_counter_runner
 import l1_runner
+import native_lane
 import manifest_tool
 import result_writer
 
@@ -76,6 +77,8 @@ def run_cell(args, order, label="g3", extra_flags=(), concurrency=4, count=16, m
     container = (evidence / "container-id.txt").read_text(encoding="utf-8").strip()
     if not container or any(c not in "0123456789abcdef" for c in container):
         raise ValueError("invalid pinned serving container identity")
+    kill_cmd, start_cmd = native_lane.restart_commands(container)
+    control_env = native_lane.lane_environment() if os.environ.get("CERT_MODE") == "native" else None
     command = [str(args.candidate), "--url", f"http://localhost:{args.proxy_port}/v1/chat/completions",
                "--api-key", "dummy", "--scenario", prefix, "--num-requests", str(count), "--concurrency", str(concurrency),
                "--prompts", str(args.prompt), "--mode", "chat", "--streaming", "--model", args.model,
@@ -86,7 +89,7 @@ def run_cell(args, order, label="g3", extra_flags=(), concurrency=4, count=16, m
                 "--upstream-port", str(args.port), "--out", str(trace), "--request-caps", "128,4096", "--retry-seconds", "240"]
     commands = {"benchmark": command, "proxy": proxycmd}
     if order != "control":
-        commands.update({"interrupt": ["docker", "kill", container], "restart": ["docker", "start", container]})
+        commands.update({"interrupt": kill_cmd, "restart": start_cmd})
     (evidence / f"{prefix}-commands.json").write_text(json.dumps(commands, indent=2) + "\n")
     interruption = evidence / f"{prefix}-interruption.json"
     client = proxy = None
@@ -105,9 +108,9 @@ def run_cell(args, order, label="g3", extra_flags=(), concurrency=4, count=16, m
                 else:
                     raise ValueError("required pre-interruption populations or active server stream missing")
                 before = time.monotonic_ns()
-                stop = subprocess.run(["docker", "kill", container], capture_output=True, text=True, timeout=30)
+                stop = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=30)
                 after = time.monotonic_ns()
-                restart = subprocess.run(["docker", "start", container], capture_output=True, text=True, timeout=30)
+                restart = subprocess.run(start_cmd, env=control_env, capture_output=True, text=True, timeout=1830 if os.environ.get("CERT_MODE") == "native" else 30)
                 interruption.write_text(json.dumps({"order": order, "kill_start_ns": before, "kill_end_ns": after,
                                                     "kill_exit": stop.returncode, "start_exit": restart.returncode,
                                                     "kill_stdout": stop.stdout, "kill_stderr": stop.stderr,

@@ -59,6 +59,81 @@ The ASR and ImageGen guides have their own examples:
 
 LLM prompts come from Hugging Face [`metrum-ai/prompt-library`](https://huggingface.co/datasets/metrum-ai/prompt-library) through `metrum-ai-bench-cli-prompts` (defaults: config `sample`, profile `chat-short`); see [PROMPT_LIBRARY.md](PROMPT_LIBRARY.md). VLM, ASR, and ImageGen use the fixtures in `test-data/`.
 
+## Native release certification servers
+
+On Linux, `cargo xtask serve` accepts `--mode native` for the catalog engines.
+Pass `--native-config` with the frozen lane's `native` JSON object,
+`--model-revision` with the frozen model commit, and `--image` with the lane's
+digest-pinned reference. Use `--native-args-json` for a JSON array of exact
+server flags. Set the same `--native-state-dir`, `--port` and randomly
+generated 32-character hexadecimal `--cert-owner` on subsequent operations.
+
+The runtime inspection route binds the running container ID from Linux mount or cgroup
+metadata to a local runtime inspection or authenticated Kubernetes pod status.
+The runtime must expose the pinned manifest digest. The wheel route requires
+all dependency wheels locally, installs the verified bytes in a fresh virtual
+environment and checks the installed dependency closure. Both routes check the
+installed engine version and compare the frozen source commit against package
+metadata or the runtime image's revision label.
+
+For a container without access to runtime inspection, supply `native.oci_reference`
+as a frozen file pin. Build that reference on the preparation host from the
+OCI index, platform manifest, config and every compressed layer. Use the first
+layer digest listed in the selected platform manifest. The generator verifies
+the digest chain and applies whiteouts in layer order. It inventories every
+entry in each Python package directory, distribution metadata and vLLM plugin
+entry points. It also verifies PyTorch and vLLM's RECORD files, plus vLLM-Omni
+for image generation.
+
+```bash
+python3 scripts/validation/cert/native_oci_reference.py \
+  --layout "$OCI_LAYOUT" --image "$PINNED_IMAGE" --platform linux/amd64 \
+  --engine vllm --first-layer "$FIRST_IMAGE_LAYER_DIGEST" --out engine-reference.json
+```
+
+Use `--native-oci-layout` on `freeze_case.py` to reproduce the reference from
+the verified blobs. A standalone launcher can replay an image using
+`--oci-layout`. The checked-in vLLM 0.30.0 amd64 inventory includes the
+stock image's two executable `.pth` files and Debian's `sitecustomize.py`.
+The isolated verifier compares hook and entry-point metadata paths and file
+hashes with the OCI reference before engine launch. Each generation records
+the verified path-to-SHA-256 mapping in `allowed_hooks`. Any extra, missing
+or changed file fails verification.
+
+For native OCI certification the controller retains a separate launch receipt
+for each case. Set `CERT_NATIVE_CONTROLLER_RECEIPTS` to that directory on
+the execution host (read-only) and on the comparison host. Each
+`<case-id>.json` contains `case`, `allocation_id`, `observed_image` from
+the authenticated instance response, and `freeze_sha256` computed from the
+original case manifest before launch. On the controller, pipe the authenticated instance JSON into
+`python3 scripts/validation/cert/native_controller.py --case BC-PERF-001 --freeze "$FREEZE" --allocation-field id --image-field image_uuid --directory "$CERT_NATIVE_CONTROLLER_RECEIPTS"`.
+Select the observed allocation and immutable image fields used by your instance API.
+Only the four receipt fields are retained.
+The comparison host must use its independent controller copy. The case
+record retains the freeze manifest and the hashes of the reference, freeze,
+and launch receipt. An unreviewed reference requires independent replay
+from `CERT_NATIVE_OCI_LAYOUT` during execution and comparison.
+
+At launch, the isolated server interpreter resolves PyTorch and each engine distribution,
+checks its RECORD and import location, and rehashes the installed package,
+extension modules, metadata and console entry point. It uses a fresh bytecode
+cache path. An altered file, an extra module, or a shadow package fails setup.
+`native-provenance.json` identifies the reference image and source revision,
+the reference digest and the aggregate file count. Its `verified_distributions`
+entry gives the installed version, verified file count, RECORD hash and
+content hash for the engine and PyTorch. `verified_python_environment` records
+the package-tree hashes, full distribution inventory and plugin entry points.
+The verifier starts with `python -I -S`, an allowlisted environment and only
+the explicitly measured package roots. Runtime inspection can supply a separate observed
+image digest when explicitly requested with `--verify-runtime-image`.
+
+`start` launches a child subreaper in a dedicated process group. A delegated
+cgroup v2 subtree, when available, provides additional containment. Readiness
+requires an owned listening socket and a successful models request. The state
+directory retains the engine identity, process ownership record and server log.
+`stop` terminates owned workers and checks for remaining processes and
+listeners. `verify` repeats these checks using the retained cleanup receipt.
+
 ## Pitfalls specific to this CLI
 
 - **Thinking models** (Qwen3, Qwen3.8) emit reasoning tokens before visible text. Read [REASONING_MODELS.md](REASONING_MODELS.md) before choosing `--max-tokens`, and set `chat_template_kwargs` explicitly so the choice is recorded.

@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Add native certification serving with OCI verification of the Python package tree, vLLM plugin inventory and per-distribution engine and PyTorch file hashes, runtime image verification or offline wheel verification,
+  per-server identity and cleanup receipts, and support in `cargo xtask serve`.
+
 - Live certification lanes now generate a SUT on the serving host and validate it with both frozen releases before measurement.
 - Account for every milestone issue before candidate freeze. Closed issues need selected pre-tag coverage or reviewed exemptions. Open issues require reviewed deferral. Engine and runtime features require a live-server case.
 

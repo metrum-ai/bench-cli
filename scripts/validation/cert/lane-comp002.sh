@@ -17,7 +17,9 @@ CERT_EVIDENCE_LINK="$(cert_manifest evidence_link)"
 CERT_PROXY_PORT="$(cert_manifest proxy_port)"
 cert_start_server
 cert_server_logs
-cert_run python3 "$CERT_DIR/comp_reference_runner.py" --out "$CERT_OUT" --candidate "$CERT_CANDIDATE" \
+runner=python3
+if [[ "$CERT_MODE" == native ]]; then runner=cert_native_python; fi
+cert_run "$runner" "$CERT_DIR/comp_reference_runner.py" --out "$CERT_OUT" --candidate "$CERT_CANDIDATE" \
   --baseline "$CERT_BASELINE" --manifest "$CERT_MANIFEST" --sha "$CERT_SHA" \
   --model "$CERT_MODEL" --revision "$CERT_REVISION" --image "$CERT_IMAGE" \
   --start-utc "$CERT_START_UTC" --owner "$CERT_OWNER" --evidence-link "$CERT_EVIDENCE_LINK" \

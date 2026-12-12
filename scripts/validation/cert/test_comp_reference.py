@@ -4,6 +4,12 @@
 import base64
 import csv
 import json
+import os
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 
@@ -60,6 +66,29 @@ class ReferenceChecksTests(unittest.TestCase):
         bad_order = list(order); bad_order[0] = {**bad_order[0], 'prompt_sha256': '0' * 64}
         with self.assertRaises(ValueError):
             check.compare(data, trace, ref, trace, bad_order, 'Qwen/Qwen3-8B', 4096)
+
+    def test_native_reference_uses_isolated_pinned_wheel_environment(self):
+        import comp_reference_runner
+        import native_server
+        import test_native_server
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            engine = root / "native-state/primary-0001/server"
+            engine.mkdir(parents=True)
+            source = ("import json, os, sys\ndef main():\n"
+                      "    print(json.dumps([sys.flags.isolated, sys.flags.no_site, "
+                      "os.getenv('VLLM_PLUGINS'), os.getenv('LD_BIND_NOW'), sys.argv[1:]]))\n")
+            with patch.object(test_native_server, "ENGINE", source):
+                pin = test_native_server.make_wheel(root)
+            python, _ = native_server.wheel_python([pin], engine)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            (evidence / "primary-0001-native-provenance.json").write_text(json.dumps({"python": str(python)}))
+            args = SimpleNamespace(out=root)
+            with patch.dict(os.environ, VLLM_PLUGINS="unreviewed", LD_BIND_NOW="1"):
+                command, env = comp_reference_runner.native_reference(args, {"native": {"wheels": [pin]}})
+            value = subprocess.check_output([*command, "bench", "serve"], env=env, text=True)
+            self.assertEqual(json.loads(value), [1, 1, None, None, ["bench", "serve"]])
 
     def test_catalog_keeps_reference_clocks_distinct(self):
         catalog = Path(__file__).resolve().parents[3] / 'docs' / 'RELEASE_CERTIFICATION_CATALOG.csv'

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import g5_endpoints_checks
 import g6_counter_runner
+import native_lane
 import manifest_tool
 import result_writer
 
@@ -56,6 +57,8 @@ def run(args, config):
     if total_mib * 1024 * 1024 < 48_000_000_000:
         raise ValueError('GPU reports less than 48GB; no mock replacement')
     (evidence / 'g5-endpoints-memory.txt').write_text(memory.stdout, encoding='utf-8')
+    is_native = config.get("mode") == "native"
+    control_env = native_lane.lane_environment() if is_native else None
     first = (evidence / 'container-id.txt').read_text(encoding='utf-8').strip()
     if not first or any(c not in '0123456789abcdef' for c in first):
         raise ValueError('first real server identity missing')
@@ -63,21 +66,24 @@ def run(args, config):
     if not any(row.get('id') == args.model for row in first_models.get('data', [])):
         raise ValueError('first server did not serve the pinned model')
     name = 'cert-g5-second-' + secrets.token_hex(12)
-    docker = ['docker', 'run', '-d', '--name', name, '--gpus', 'device=' + os.environ['CUDA_VISIBLE_DEVICES'],
-              '--ipc=host', '--env', 'CUDA_VISIBLE_DEVICES=0']
-    if os.environ.get('HF_TOKEN'):
-        docker += ['--env', 'HF_TOKEN']
-    if os.environ.get('CERT_HF_HUB_CACHE'):
-        cache = Path(os.environ['CERT_HF_HUB_CACHE']).resolve(strict=True)
-        docker += ['--mount', f'type=bind,src={cache},dst=/root/.cache/huggingface/hub', '--env', 'HF_HUB_OFFLINE=1']
-    docker += ['-p', f'127.0.0.1:{second_port}:8000', args.image, '--model', args.model, '--revision', args.revision,
-               '--port', '8000', *config['server_flags']]
+    if is_native:
+        docker = native_lane.command("start", "second")
+    else:
+        docker = ['docker', 'run', '-d', '--name', name, '--gpus', 'device=' + os.environ['CUDA_VISIBLE_DEVICES'],
+                  '--ipc=host', '--env', 'CUDA_VISIBLE_DEVICES=0']
+        if os.environ.get('HF_TOKEN'):
+            docker += ['--env', 'HF_TOKEN']
+        if os.environ.get('CERT_HF_HUB_CACHE'):
+            cache = Path(os.environ['CERT_HF_HUB_CACHE']).resolve(strict=True)
+            docker += ['--mount', f'type=bind,src={cache},dst=/root/.cache/huggingface/hub', '--env', 'HF_HUB_OFFLINE=1']
+        docker += ['-p', f'127.0.0.1:{second_port}:8000', args.image, '--model', args.model, '--revision', args.revision,
+                   '--port', '8000', *config['server_flags']]
     (evidence / 'g5-endpoints-server-command.json').write_text(json.dumps(docker, indent=2) + '\n', encoding='utf-8')
     proxies, client = [], None
     cleanup = None
     # Cleanup is armed before docker run, even if the command is interrupted.
     try:
-        started = subprocess.run(docker, capture_output=True, text=True, timeout=120, check=True)
+        started = subprocess.run(docker, env=control_env, capture_output=True, text=True, timeout=1830 if is_native else 120, check=True)
         second = started.stdout.strip()
         if not second or any(c not in '0123456789abcdef' for c in second):
             raise ValueError('second real server identity missing')
@@ -91,7 +97,9 @@ def run(args, config):
                     break
             except (OSError, ValueError):
                 pass
-            if subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', name], capture_output=True, text=True, timeout=30).stdout.strip() != 'true':
+            if is_native:
+                subprocess.run(native_lane.command("status", "second"), env=control_env, check=True, timeout=30)
+            elif subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', name], capture_output=True, text=True, timeout=30).stdout.strip() != 'true':
                 raise ValueError('second real server stopped before readiness')
             time.sleep(2)
         else:
@@ -128,7 +136,7 @@ def run(args, config):
             else:
                 raise ValueError('both endpoints did not answer before the interruption')
             start_utc, start_ns = now(), time.monotonic_ns()
-            killed = subprocess.run(['docker', 'kill', second], capture_output=True, text=True, timeout=30)
+            killed = subprocess.run(native_lane.command("kill", "second") if is_native else ['docker', 'kill', second], env=control_env, capture_output=True, text=True, timeout=30)
             end_ns, end_utc = time.monotonic_ns(), now()
             interruption = {'kill_start_utc': start_utc, 'kill_end_utc': end_utc, 'kill_start_ns': start_ns,
                             'kill_end_ns': end_ns, 'kill_exit': killed.returncode}
@@ -158,9 +166,9 @@ def run(args, config):
             except subprocess.TimeoutExpired:
                 proxy.kill(); proxy.wait(timeout=10)
             err.close()
-        logs = subprocess.run(['docker', 'logs', name], capture_output=True, text=True, timeout=30)
+        logs = subprocess.run(native_lane.command("logs", "second") if is_native else ['docker', 'logs', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g5-endpoints-server.log').write_text(logs.stdout + logs.stderr, encoding='utf-8')
-        cleanup = subprocess.run(['docker', 'rm', '-f', name], capture_output=True, text=True, timeout=30)
+        cleanup = subprocess.run(native_lane.command("stop", "second") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g5-endpoints-cleanup.txt').write_text(cleanup.stdout + cleanup.stderr, encoding='utf-8')
         if cleanup.returncode:
             raise ValueError('failed to remove owned second server')

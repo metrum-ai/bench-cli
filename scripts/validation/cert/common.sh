@@ -5,6 +5,9 @@
 set -euo pipefail
 CERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# shellcheck source=native_python.sh
+source "$CERT_DIR/native_python.sh"
+
 cert_parse() {
   python3 -c 'import sys; sys.version_info >= (3, 12) or sys.exit("certification harness requires Python 3.12 or newer")'
   CERT_LANE=$1; shift
@@ -51,6 +54,8 @@ cert_parse() {
   CERT_MODEL="$(cert_manifest model)"
   CERT_REVISION="$(cert_manifest revision)"
   CERT_PORT="$(cert_manifest port)"
+  CERT_MODE="$(cert_manifest mode)"
+  export CERT_MODE
   mkdir -- "$CERT_OUT" || { echo 'output directory already exists or cannot be created' >&2; return 1; }
   CERT_OUT="$(realpath "$CERT_OUT")"
   mkdir "$CERT_OUT/evidence" "$CERT_OUT/results"
@@ -59,6 +64,14 @@ cert_parse() {
   CERT_START_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   export CERT_SHA CERT_START_UTC CERT_MANIFEST CERT_CANDIDATE CERT_BASELINE CERT_LANE
   CERT_MANIFEST_SHA="$(sha256sum "$CERT_MANIFEST" | cut -d' ' -f1)"
+  if [[ "$CERT_MODE" == native ]]; then
+    CERT_NATIVE_ROOT="$CERT_OUT/native-state"
+    mkdir -m 700 "$CERT_NATIVE_ROOT"
+    export CERT_NATIVE_ROOT CERT_MANIFEST_SHA
+    if [[ -n "${CERT_HF_HUB_CACHE:-}" ]]; then
+      export HF_HUB_CACHE="$CERT_HF_HUB_CACHE" HF_HUB_OFFLINE=1
+    fi
+  fi
   trap 'cert_on_exit "$?"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -103,6 +116,12 @@ cert_start_server() {
   fi
   # Arm cleanup before launch so an interrupted docker client cannot orphan the container.
   CERT_STARTED=1
+  if [[ "$CERT_MODE" == native ]]; then
+    cert_native_python "$CERT_DIR/native_lane.py" start > "$CERT_OUT/evidence/container-id.txt"
+    curl --fail --silent --max-time 5 "http://127.0.0.1:${CERT_PORT}/v1/models" > "$CERT_OUT/evidence/models.json"
+    cert_phase server-ready
+    return
+  fi
   docker run -d --name "$CERT_CONTAINER" "${offline_args[@]}" "${owner_args[@]}" "${gpu_args[@]}" --ipc=host \
     --env CUDA_VISIBLE_DEVICES=0 "${token_args[@]}" "${cache_args[@]}" -p "127.0.0.1:${CERT_PORT}:8000" \
     "$CERT_IMAGE" --model "$CERT_MODEL" --revision "$CERT_REVISION" \
@@ -122,7 +141,11 @@ cert_start_server() {
 
 cert_server_logs() {
   ((CERT_STARTED == 1)) || return 1
-  docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/${1:-server.log}" 2>&1
+  if [[ "${CERT_MODE:-docker}" == native ]]; then
+    cert_native_python "$CERT_DIR/native_lane.py" logs > "$CERT_OUT/evidence/${1:-server.log}"
+  else
+    docker logs "$CERT_CONTAINER" > "$CERT_OUT/evidence/${1:-server.log}" 2>&1
+  fi
 }
 
 cert_run() {
@@ -148,7 +171,19 @@ cert_on_exit() {
     kill -TERM "$CERT_RUNNER_PID" 2>/dev/null
     wait "$CERT_RUNNER_PID" 2>/dev/null
   fi
-  if ((CERT_STARTED == 1)); then
+  if [[ "${CERT_MODE:-docker}" == native ]]; then
+    if ((CERT_STARTED == 1)); then
+      local role=primary
+      [[ "$CERT_LANE" != P1 ]] || role=exporter
+      cert_native_python "$CERT_DIR/native_lane.py" logs "$role" > "$CERT_OUT/evidence/server-final.log" || rc=1
+      [[ -e "$CERT_OUT/evidence/server.log" ]] || ln "$CERT_OUT/evidence/server-final.log" "$CERT_OUT/evidence/server.log" || rc=1
+    fi
+    cert_native_python "$CERT_DIR/native_lane.py" finish || rc=1
+    if ((rc == 0)); then
+      printf '{"cleanup":"verified"}\n' > "$CERT_OUT/evidence/cleanup-verified.json" || rc=1
+      python3 "$CERT_DIR/result_writer.py" --out "$CERT_OUT" --publish-native || rc=1
+    fi
+  elif ((CERT_STARTED == 1)); then
     local owned=1
     if [[ -n "${CERT_CONTAINER_OWNER:-}" ]]; then
       local actual_owner
@@ -179,7 +214,7 @@ cert_on_exit() {
   fi
   # A nested perf runner owns a separate labelled container. Independently
   # verify its cleanup even if the runner process was interrupted or killed.
-  if [[ -n "${CERT_AUX_OWNER:-}" ]]; then
+  if [[ "${CERT_MODE:-docker}" == docker && -n "${CERT_AUX_OWNER:-}" ]]; then
     local aux_remaining aux_name aux_owner
     aux_name="perfval-${CERT_AUX_OWNER}"
     aux_remaining="$(docker ps -a --filter "label=metrum.cert.owner=$CERT_AUX_OWNER" --format '{{.ID}}')" || rc=1

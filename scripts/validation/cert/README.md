@@ -389,6 +389,66 @@ approvers, verify that assertions were executed, or discover unprovided
 history. Review raw evidence and redact outputs before publication; the utility
 does not identify confidential text.
 
+## Native serving
+
+Set `mode` in the chosen lane of the frozen server manifest. The default is
+`docker`. A native lane retains the same model, revision, prompt hashes, server
+flags, isolation requirements and benchmark criteria. The native declaration
+below illustrates an image-backed vLLM lane. Use the image digest, package
+version and source revision verified for the release.
+
+```json
+{
+  "mode": "native",
+  "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+  "native": {
+    "engine": "vllm",
+    "version": "0.30.0",
+    "source_revision": "ced6857afa0ea7b2e3f0846a62e1394e90f15607"
+  }
+}
+```
+
+For L4 select `vllm-omni` and include the catalog's Omni server flags. For a
+wheel install, add a nonempty `wheels` list under `native` with one absolute
+`path` and lowercase 64-character `sha256` per wheel. Stage all dependencies
+before freeze. Preserve the wheel bytes until the run is final. For a container without
+a runtime inspection endpoint, use a pinned `native.oci_reference` object
+containing the absolute reference `path` and its SHA-256. Generate the
+reference before renting or launching the host. The checked-in
+[native vLLM 0.30.0 reference](references/vllm-0.30.0-linux-amd64.json)
+inventories the example digest on Linux amd64. Its two executable `.pth` files
+and Debian `sitecustomize.py` have pinned paths and content hashes. Each
+server receipt records these and the entry-point metadata hashes under
+`allowed_hooks`. Generate references with `native_oci_reference.py` against the complete OCI
+layout. Supply the first image layer's digest. Pass `--native-oci-layout` to
+`freeze_case.py` to independently reproduce the version 4 reference. The
+isolated verifier checks the entire package tree, installed distributions
+and registered vLLM plugins. Keep the per-distribution RECORD hashes,
+environment inventory and independent runtime receipt with the result.
+
+For environments that expose current-container runtime metadata, a filtered local
+Docker inspection socket can provide read access to the current container and
+its image. A Kubernetes pod can read its own running container status using
+its service account. The image digest and kernel-observed container ID must
+match the runtime response.
+
+Run each case with the normal launcher. Each native server generation records
+its own provenance and cleanup receipt in the evidence directory. The historical
+`container-id.txt` field holds the native ownership token for native lanes.
+`server-stop.txt` lists all generations and their receipt hashes. The lane
+publishes the passing result after independently rechecking processes and ports.
+Retain these files alongside `cleanup-verified.json` for the performance barrier
+and operational cleanup review. On each retained lane bundle, run
+`python3 scripts/validation/cert/execution_evidence.py <case-output>` to
+recheck recorded file hashes and native cleanup receipts for BC-OPS-001.
+Reconcile those bundles with each allocation and ephemeral key in the ledger.
+Keep temporary wheel installations and process
+state in the private `native-state/` directory outside the evidence bundle.
+
+[Native xtask commands](../../../docs/SERVING.md) are also available for a
+single-server smoke before a full case.
+
 ## Live-lane SUT inventory
 
 Launch L1 through L4 with the frozen case launcher on the serving host. The
