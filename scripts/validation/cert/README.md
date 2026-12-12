@@ -94,8 +94,9 @@ input-ready and record-validated observations. External provisioning events must
 still be supplied by the operator at their actual source. Launch one case with `--case ID`, or omit `--case` for the whole selected
 set. Pins are rechecked before each launch; no shell evaluation is performed.
 
-Before candidate freeze, run `bash scripts/validation/cert/before_freeze.sh SHA`
-in a clean candidate checkout. This combines REL-001 prerelease-classifier tests,
+Before candidate freeze, run `bash scripts/validation/cert/before_freeze.sh SHA VERSION selection.json milestone.json`
+in a clean candidate checkout. The feature gate reads the reviewed per-release
+coverage manifest and recorded milestone export. See the [release certification policy](../../../docs/RELEASE_CERTIFICATION.md#milestone-feature-coverage) for the export command and mapping format. This combines REL-001 prerelease-classifier tests,
 the repository documentation audit and CLI/schema/export-surface tests. It is a
 pre-freeze gate, not a substitute for final pre-tag certification. Existing
 performance gate configurations are unchanged.

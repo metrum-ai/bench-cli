@@ -1,0 +1,41 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "release": "v1.10.0",
+  "features": {
+    "490": {
+      "surface": "engine",
+      "cases": {
+        "BC-LIVE-001": {
+          "runtime": "vLLM",
+          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "criteria": "Launch the native LLM server, observe successful measured requests and verify provenance and cleanup."
+        },
+        "BC-LIVE-004": {
+          "runtime": "vLLM-Omni",
+          "image": "vllm/vllm-omni@sha256:fc77cfaac7b1b43c30cbf32eaea214864434c6e0f303e6e9eb9f64104241a994",
+          "criteria": "Launch the native image server, decode the returned images and verify provenance and cleanup."
+        }
+      }
+    },
+    "491": {
+      "surface": "harness",
+      "cases": {
+        "BC-REL-001": {
+          "runtime": "Python certification harness",
+          "image": null,
+          "criteria": "The pre-freeze gate checks the recorded milestone against the candidate's recomputed selection and exercises the missing, unselected and fixture-only controls."
+        }
+      }
+    },
+    "572": {
+      "surface": "harness",
+      "cases": {
+        "BC-LIVE-001": {
+          "runtime": "vLLM",
+          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "criteria": "Both frozen CLI versions accept the probed SUT before workload issuance and the case retains the SUT digest."
+        }
+      }
+    }
+  }
+}
