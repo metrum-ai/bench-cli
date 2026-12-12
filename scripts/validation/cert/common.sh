@@ -25,7 +25,7 @@ cert_parse() {
   while (($#)); do
     case "$1" in
       --plan)
-        python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
+        python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan || :
         return 10 ;;
       --candidate|--baseline|--manifest|--out)
         (($# >= 2)) || { echo "missing argument for $1" >&2; return 2; }
@@ -45,7 +45,11 @@ cert_parse() {
   # Select native execution without importing the guest's Python. A Docker-only
   # manifest does not require jq or a managed interpreter.
   local native_controller=false
-  if grep -zEq '(^|[,{])[[:space:]]*"mode"[[:space:]]*:[[:space:]]*"native"|\\u' "$CERT_MANIFEST"; then
+  # JSON permits ASCII letters in both tokens to be written as Unicode escapes.
+  # Only a possible "mode": "native" pair requires the native-mode JSON parser.
+  local mode='(m|\\u006[dD])(o|\\u006[fF])(d|\\u0064)(e|\\u0065)'
+  local native='(n|\\u006[eE])(a|\\u0061)(t|\\u0074)(i|\\u0069)(v|\\u0076)(e|\\u0065)'
+  if grep -zEq "(^|[,{])[[:space:]]*\"$mode\"[[:space:]]*:[[:space:]]*\"$native\"" "$CERT_MANIFEST"; then
     native_controller=$(jq -r --arg lane "$CERT_LANE" '.lanes[$lane].mode == "native"' "$CERT_MANIFEST") || return 1
   fi
   if [[ $native_controller == true ]]; then

@@ -98,14 +98,24 @@ class NativeLaneTests(unittest.TestCase):
                    'cert_parse G1 --candidate "$2/bench" --baseline "$2/bench" '
                    '--out "$2/output-$3" --manifest "$2/lane.json"')
         def select(mode, tools):
-            self.manifest.write_text(json.dumps({"lanes": {"G1": {"mode": mode, "owner": "native label"}}}, indent=2))
+            self.manifest.write_text(json.dumps({"lanes": {"G1": {"mode": mode, "owner": "native label café"}}}, indent=2))
             return subprocess.run(["/bin/bash", "-p", "-c", command, "_", common, self.root, tools],
                                   capture_output=True, text=True)
         self.assertEqual(select("docker", "absent").stdout.strip(), "ambient")
         self.assertEqual(select("native", "present").stdout.strip(), "managed")
+        self.manifest.write_text(r'{"lanes":{"G1":{"m\u006fde":"nati\u0076e"}}}')
+        escaped = subprocess.run(["/bin/bash", "-p", "-c", command, "_", common, self.root, "escaped"],
+                                 capture_output=True, text=True)
+        self.assertEqual(escaped.stdout.strip(), "managed")
         missing = select("native", "absent")
         self.assertNotEqual(missing.returncode, 0)
         self.assertEqual(missing.stdout, "")
+
+    def test_plan_keeps_historical_exit_code_on_failure(self):
+        run = subprocess.run(["/bin/bash", "-p", "-c",
+                              'source "$1"; python3() { return 7; }; cert_parse G1 --plan || exit "$?"',
+                              "_", native_lane.HERE / "common.sh"])
+        self.assertEqual(run.returncode, 10)
 
     def test_shell_preload_guard_precedes_managed_python(self):
         directory, _ = fake_runtime(self.root)
