@@ -8,7 +8,11 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.append(str(Path(__file__).resolve().parent))
 import build_roles
 from execution_evidence import digest, require_python, phase
 
@@ -248,6 +252,10 @@ def main():
     args = parser.parse_args()
     frozen = args.manifest.read_bytes()
     manifest = json.loads(frozen)
+    if "native_oci_reference" in manifest:
+        expected = manifest["native_oci_reference"]["bootstrap_sha256"]
+        if not sys.flags.isolated or not sys.flags.no_site or os.environ.get("CERT_NATIVE_BOOTSTRAP_VERIFIED") != expected:
+            raise ValueError("launch the native OCI case with its controller bootstrap")
     cases = preflight(manifest)
     selected = args.case or cases
     if set(selected) - set(cases):

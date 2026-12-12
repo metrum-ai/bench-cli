@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import shutil
+import sysconfig
 import sys
 import tarfile
 import tempfile
@@ -18,7 +20,6 @@ from unittest.mock import patch
 
 import native_oci_reference as oci
 import native_server
-import perf_comp001_barrier
 
 
 def digest(data):
@@ -26,7 +27,7 @@ def digest(data):
 
 
 class OciFixture:
-    def __init__(self, root):
+    def __init__(self, root, engine_source=None):
         self.root = root
         self.layout = self.root / 'layout'
         self.blobs = self.layout / 'blobs/sha256'
@@ -51,7 +52,7 @@ class OciFixture:
                 cli = self.root / 'bin' / 'vllm'
                 cli.parent.mkdir()
                 cli.write_text('# Fixture console script\n')
-                init.write_text('import json, os, sys\n'
+                init.write_text(engine_source or 'import json, os, sys\n'
                                 'def main():\n'
                                 '    print(json.dumps([sys.flags.no_site, sys.flags.isolated, '
                                 '"LD_PRELOAD" in os.environ, "PYTHONPATH" in os.environ]))\n')
@@ -59,6 +60,9 @@ class OciFixture:
                 entrypoints.write_text('[console_scripts]\nvllm = vllm:main\n'
                                        '[vllm.general_plugins]\nexample = vllm:main\n')
                 contents.extend([cli, entrypoints])
+            if name == 'dep':
+                init.write_text('import sys, os\ndef worker(pipe):\n'
+                                '    pipe.send([sys.flags.isolated, sys.flags.no_site, os.readlink("/proc/self/exe"), sys.path])\n')
             if name == 'torch':
                 self.torch_kernel.parent.mkdir()
                 self.torch_kernel.write_bytes(b'fixture torch library')
@@ -72,8 +76,30 @@ class OciFixture:
             rows.append(f'{record.relative_to(self.site)},,')
             record.write_text('\n'.join(rows) + '\n')
             files.extend([*contents, record])
+        # A small real interpreter installation keeps the host stdlib and any
+        # ambient site packages outside the system under test.
+        self.interpreter = self.root / 'bin' / Path(sys.executable).resolve().name
+        if self.interpreter.name == 'python3':
+            self.interpreter = self.interpreter.with_name('python3.fixture')
+        shutil.copy2(Path(sys.executable).resolve(), self.interpreter)
+        alias = self.root / 'bin/python3'
+        alias.symlink_to(self.interpreter.name)
+        files.extend([self.interpreter, alias])
+        library = Path(sysconfig.get_path('stdlib'))
+        modules = list(library.glob('*.py'))
+        for package in ('ctypes', 'collections', 'concurrent', 'email', 'encodings', 'http', 'importlib', 'json',
+                        'logging', 'multiprocessing', 're', 'urllib', 'xml', 'zipfile', 'tomllib'):
+            modules.extend((library / package).rglob('*.py'))
+        modules.extend(Path(sysconfig.get_config_var('DESTSHARED')).glob('*.so'))
+        for source in modules:
+            if source.name == 'sitecustomize.py' or 'test' in source.parts or 'tests' in source.parts:
+                continue
+            target = self.site.parent / source.relative_to(library)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            files.append(target)
         archive = io.BytesIO()
-        with tarfile.open(fileobj=archive, mode='w:gz') as tar:
+        with tarfile.open(fileobj=archive, mode='w') as tar:
             for path in files:
                 tar.add(path, arcname=str(path).lstrip('/'))
         self.layer = self.store(archive.getvalue())
@@ -142,18 +168,18 @@ class NativeOciTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'must cover the engine and torch'):
                 oci.verify_files(ref)
 
-    def test_barrier_requires_the_frozen_torch_receipt(self):
+    def test_receipt_requires_frozen_torch(self):
         with patch.object(sys, 'path', [str(self.fixture.site), *sys.path]):
             proof = oci.verify_files(self.fixture.reference)
         proof['reference_sha256'] = self.fixture.config['oci_reference']['sha256']
-        perf_comp001_barrier.check_oci_receipt(self.fixture.reference, self.fixture.config['oci_reference']['sha256'], proof)
+        oci.check_receipt(self.fixture.reference, proof)
         packages = proof['verified_distributions']
         del packages['torch']
         with self.assertRaisesRegex(ValueError, 'differs from the frozen reference'):
-            perf_comp001_barrier.check_oci_receipt(self.fixture.reference, self.fixture.config['oci_reference']['sha256'], proof)
+            oci.check_receipt(self.fixture.reference, proof)
         packages['torch'] = dict(packages['vllm'])
         with self.assertRaisesRegex(ValueError, 'differs from the frozen reference'):
-            perf_comp001_barrier.check_oci_receipt(self.fixture.reference, self.fixture.config['oci_reference']['sha256'], proof)
+            oci.check_receipt(self.fixture.reference, proof)
 
     def test_changed_and_missing_torch_library_fail(self):
         with patch.object(sys, 'path', [str(self.fixture.site), *sys.path]):
@@ -213,8 +239,11 @@ class NativeOciTests(unittest.TestCase):
         with patch.dict(os.environ, {'CERT_NATIVE_CONTROLLER_RECEIPTS': str(self.fixture.root),
                                      'CERT_NATIVE_OCI_LAYOUT': str(self.fixture.layout)}):
             report = {'id': 'fixture-1', 'image': self.fixture.image, 'unrelated': 'discard'}
-            native_controller.record_launch(case, case_path, report, 'id', 'image', self.fixture.root)
+            native_controller.record_launch(case, case_path, report, 'id', 'image', self.fixture.root, self.fixture.ref_path)
             self.assertEqual(json.loads(receipt_path.read_bytes()), receipt)
+            staged = self.fixture.root / (binding['bootstrap_sha256'] + '.bootstrap')
+            self.assertEqual(staged.read_bytes(), oci.bootstrap_descriptor(self.fixture.reference))
+            self.assertEqual(oci.hashed(staged), binding['bootstrap_sha256'])
             _, hashes = native_controller.verify(case, case_path, config)
             self.assertEqual(hashes['native_oci_reference'], binding['sha256'])
             receipt_path.write_text(json.dumps({**receipt, 'observed_image': 'another-image'}))
@@ -274,7 +303,8 @@ class NativeOciTests(unittest.TestCase):
             self.assertFalse({'LD_PRELOAD', 'PYTHONPATH', 'VLLM_PLUGINS', 'CERT_FAKE_HOST_VALUE'} & environment.keys())
             result = subprocess.run(command, env=environment, check=True, capture_output=True, text=True)
         self.assertEqual(json.loads(result.stdout), [1, 1, False, False])
-        self.assertEqual(command[1:6], ['-I', '-S', '-B', '-X', 'pycache_prefix=' + str(self.fixture.root / 'native-bytecode')])
+        self.assertEqual(command[:2], ['/bin/bash', '-p'])
+        self.assertIn('--run', command)
         self.assertEqual(observed['verification_method'], 'oci_engine_files')
         self.assertEqual(observed['reference_sha256'], self.fixture.config['oci_reference']['sha256'])
         self.assertNotIn('runtime_image_digest', observed)
@@ -294,7 +324,7 @@ class NativeOciTests(unittest.TestCase):
         image = 'fixture/engine@' + self.fixture.store(oci.encoded(manifest))
         ref = oci.freeze_reference(self.fixture.layout, image, self.fixture.platform, 'vllm', self.fixture.layer)
         def verify():
-            return subprocess.run([sys.executable, '-I', '-S', '-B', oci.__file__, '--verify-installed'],
+            return subprocess.run([self.fixture.interpreter, '-I', '-S', '-B', oci.__file__, '--verify-installed'],
                                   input=json.dumps(ref), capture_output=True, text=True,
                                   env=native_server.server_environment())
         checked = verify()
@@ -311,9 +341,146 @@ class NativeOciTests(unittest.TestCase):
         self.assertNotEqual(changed.returncode, 0)
         self.assertIn('differs from frozen site-packages', changed.stderr)
 
+
+    def verifier(self, flags=('-I', '-S'), extra_env=None):
+        env = native_server.server_environment()
+        env.update(extra_env or {})
+        return subprocess.run([self.fixture.interpreter, *flags, '-B', oci.__file__, '--verify-installed'],
+                              input=json.dumps(self.fixture.reference), capture_output=True, text=True, env=env)
+
+    def test_verifier_requires_both_isolation_flags(self):
+        baseline = self.verifier()
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        for flags in (('-I',), ('-S',)):
+            with self.subTest(flags=flags):
+                result = self.verifier(flags)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('verification requires python -I -S', result.stderr)
+
+    def test_verifier_rejects_contaminated_environment(self):
+        baseline = self.verifier()
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        result = self.verifier(extra_env={'PYTHONPATH': '/unused-test-path'})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('unexpected verifier process environment', result.stderr)
+
+    def test_verifier_rejects_changed_initial_import_order(self):
+        baseline = self.verifier()
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        code = ('import sys,runpy; sys.argv=sys.argv[1:]; '
+                'sys.path.insert(0,sys.path.pop()); runpy.run_path(sys.argv[0],run_name="__main__")')
+        result = subprocess.run([self.fixture.interpreter, '-I', '-S', '-B', '-c', code,
+                                 oci.__file__, '--verify-installed'], input=json.dumps(self.fixture.reference),
+                                capture_output=True, text=True, env=native_server.server_environment())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('verifier base import path mismatch', result.stderr)
+
+    def test_active_plugin_finder_checks_full_path(self):
+        ref = self.fixture.reference
+        world = oci.scan_environment(ref)
+        with patch.object(sys, 'path', oci.runtime_paths(ref)):
+            oci.check_discovered_plugins(ref, world)
+            plugin = self.fixture.site.parent / 'added-1.0.dist-info'
+            plugin.mkdir()
+            (plugin / 'METADATA').write_text('Name: added\nVersion: 1.0\n')
+            (plugin / 'entry_points.txt').write_text('[vllm.general_plugins]\nextra = fixture:unused\n')
+            with self.assertRaisesRegex(ValueError, 'discovered vLLM entry points differ'):
+                oci.check_discovered_plugins(ref, world)
+
+    def test_interpreter_identity_and_system_preload(self):
+        ref = self.fixture.reference
+        binary = self.fixture.interpreter
+        runtime = ref['python_runtime']
+        self.assertEqual(oci.check_interpreter(ref), str(binary))
+        with patch.dict(runtime, entrypoint=str(self.fixture.init)):
+            with self.assertRaisesRegex(ValueError, 'resolved interpreter path mismatch'):
+                oci.check_interpreter(ref)
+        with binary.open('ab') as stream:
+            stream.write(b'fixture change')
+        with self.assertRaisesRegex(ValueError, 'interpreter SHA-256 mismatch'):
+            oci.check_interpreter(ref)
+        preload = self.fixture.root / 'ld.so.preload'
+        oci.require_no_preload(preload)
+        preload.touch()
+        with self.assertRaisesRegex(ValueError, 'ld.so.preload'):
+            oci.require_no_preload(preload)
+        preload.unlink()
+        preload.symlink_to('missing')
+        with self.assertRaisesRegex(ValueError, 'ld.so.preload'):
+            oci.require_no_preload(preload)
+
+    def test_bootstrap_rejects_layout_content_and_zip_changes(self):
+        ref = self.fixture.reference
+        command = oci.bootstrap_command(ref, self.fixture.root, [])
+        command[command.index('--run')] = '--check'
+        def check():
+            return subprocess.run(command, text=True, capture_output=True, env=native_server.server_environment())
+        result = check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for rel, message in [('extra.py', 'layout mismatch'), ('os.py', 'content mismatch')]:
+            item = self.fixture.site.parent / rel
+            old = item.read_bytes() if item.exists() else None
+            item.write_bytes(b'# inert change\n')
+            result = check()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+            if old is None:
+                item.unlink()
+            else:
+                item.write_bytes(old)
+        Path(ref['python_runtime']['isolated_sys_path'][0]).touch()
+        result = check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('unexpected standard-library zip', result.stderr)
+
+    def test_compile_worker_inherits_isolation_and_import_order(self):
+        ref = self.fixture.reference
+        script = """import json, multiprocessing, os, sys
+sys.path[:] = PATHS
+import dep
+ctx = multiprocessing.get_context(os.environ['TORCHINDUCTOR_WORKER_START'])
+reader, writer = ctx.Pipe(False)
+child = ctx.Process(target=dep.worker, args=(writer,))
+child.start()
+writer.close()
+assert reader.poll(10)
+print(json.dumps(reader.recv()))
+child.join(10)
+assert child.exitcode == 0
+""".replace('PATHS', repr(oci.runtime_paths(ref)))
+        command = oci.bootstrap_command(ref, self.fixture.root, ['-c', script])
+        with patch.dict(os.environ, TORCHINDUCTOR_WORKER_START='subprocess'):
+            result = subprocess.run(command, env=native_server.server_environment(), text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [1, 1, str(self.fixture.interpreter), oci.runtime_paths(ref)])
+
+    def test_measured_stdlib_rejects_added_shadow_and_plugin(self):
+        stdlib = self.fixture.site.parent
+        clean = self.verifier()
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+        for rel in ('transformers/__init__.py', 'unexpected-1.0.dist-info/entry_points.txt'):
+            with self.subTest(rel=rel):
+                path = stdlib / rel
+                path.parent.mkdir()
+                path.write_text('# Inert extra file.\n')
+                try:
+                    with patch.object(sys, 'path', [str(stdlib), str(self.fixture.site), *sys.path]):
+                        with self.assertRaisesRegex(ValueError, 'installed Python environment'):
+                            oci.verify_files(self.fixture.reference)
+                finally:
+                    path.unlink()
+                    path.parent.rmdir()
+
     def test_actual_verifier_rejects_extra_distribution_hooks_plugin_and_bytecode(self):
         path = self.fixture.root / 'config.json'
         path.write_bytes(oci.encoded(self.fixture.config))
+        baseline = self.fixture.root / 'baseline'
+        baseline.mkdir()
+        args = argparse.Namespace(modality='llm', config=path, image=self.fixture.image, state_dir=baseline,
+                                  model='model', revision=self.fixture.rev, flags=[], port=8000,
+                                  oci_layout=self.fixture.layout, verify_runtime_image=False)
+        _, observed = native_server.server_command(args)
+        oci.check_receipt(self.fixture.reference, observed)
         changes = {'vllm/__init__.py': None,
                    'dep-1.1.dist-info/METADATA': 'Name: dep\nVersion: 2.0\n',
                    'extra-1.0.dist-info/METADATA': 'Name: extra\nVersion: 1.0\n',

@@ -99,7 +99,11 @@ def with_native_receipts(root, record):
                 or cleanup.get("port") != server["port"] or cleanup.get("owned_processes") != []
                 or cleanup.get("listening") is not False):
             raise ValueError(f"native process or port cleanup incomplete for {generation}")
-        servers[generation] = json.loads((evidence / f"{generation}-native-provenance.json").read_text())
+        source = json.loads((evidence / f"{generation}-native-provenance.json").read_text())
+        if source.get("verification_method") == "oci_engine_files" or "stop_measurement" in cleanup:
+            from native_oci_reference import check_measurements
+            check_measurements(source, cleanup)
+        servers[generation] = source
     if not any(key.startswith("primary-") for key in servers):
         raise ValueError("native inference server evidence missing")
     return {**record, "evidence_paths": sorted(paths),

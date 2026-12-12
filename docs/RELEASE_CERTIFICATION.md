@@ -245,9 +245,10 @@ harness can verify the installed files of both PyTorch and vLLM against their
 distributions in the pinned image. Image-generation lanes also verify vLLM-Omni.
 Each distribution has a separate version, RECORD hash, file count and content
 hash in the execution evidence. OCI references also pin the entire installed
-Python package tree, distribution metadata and registered vLLM plugins. The isolated
-verifier checks startup hooks and entry-point metadata against the frozen paths
-and SHA-256 hashes. Each generation records the matched entries in its receipt. Freeze the reference file hash
+Python import path, including the standard library, extension modules and package trees.
+The isolated verifier checks interpreter identity, startup hooks and entry-point metadata
+against their frozen paths and hashes. It enumerates registered vLLM plugins on the
+same import path used for serving. Each generation records the matched entries in its receipt. Freeze the reference file hash
 alongside the engine identity. Record runtime inspection separately when the
 runtime makes its immutable digest available. For the wheel
 route, freeze the paths and SHA-256 values of the complete wheel set. The
@@ -257,8 +258,11 @@ consulting a package index. Omitted mode selects Docker.
 Each start or restart has its own owner, session and evidence files. On teardown
 the lane stops every owned server and rechecks the absence of owned processes
 and listeners. The execution record contains the engine identity, provenance
-and cleanup hashes for every generation. The two-model barrier checks these
-receipts when a performance lane used native mode. For BC-OPS-001, reconcile
+and cleanup hashes for every generation. OCI-backed generations remeasure the
+installation after the server stops. The two measurements must match. On the
+comparison host, validate each generation against the independently retained
+controller launch receipt and reference. This check applies to individual case
+reports and the two-model barrier. For BC-OPS-001, reconcile
 the native server receipts with the allocation ledger and the independent
 provider deletion and credential-removal proof.
 

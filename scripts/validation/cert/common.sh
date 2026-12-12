@@ -9,7 +9,6 @@ CERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$CERT_DIR/native_python.sh"
 
 cert_parse() {
-  python3 -c 'import sys; sys.version_info >= (3, 12) or sys.exit("certification harness requires Python 3.12 or newer")'
   CERT_LANE=$1; shift
   if [[ -n "${CERT_CASE_ID:-}" ]]; then
     local found=0 case_id
@@ -25,7 +24,13 @@ cert_parse() {
   [[ "$CERT_LANE" != P1 && "$CERT_LANE" != P2 ]] || CERT_PERF_FINALIZE=1
   while (($#)); do
     case "$1" in
-      --plan) python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan; return 10 ;;
+      --plan)
+        if [[ -n ${CERT_NATIVE_BOOTSTRAP:-} || -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]]; then
+          cert_native_python "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
+        else
+          python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
+        fi
+        return 10 ;;
       --candidate|--baseline|--manifest|--out)
         (($# >= 2)) || { echo "missing argument for $1" >&2; return 2; }
         case "$1" in
@@ -41,6 +46,35 @@ cert_parse() {
   [[ -n "$CERT_CANDIDATE" && -n "$CERT_BASELINE" && -n "$CERT_MANIFEST" && -n "$CERT_OUT" ]] || {
     echo 'required: --candidate --baseline --manifest --out' >&2; return 2;
   }
+  # Resolve the lane using system tools before the first guest Python process.
+  # Ordinary Docker runs continue to use the host harness interpreter.
+  local uses_oci=false
+  if [[ -n ${CERT_NATIVE_BOOTSTRAP:-} || -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]]; then
+    uses_oci=true
+  elif /usr/bin/grep -Eq 'oci_reference|\\u' "$CERT_MANIFEST"; then
+    uses_oci=$(/usr/bin/jq -er --arg lane "$CERT_LANE" \
+      '.lanes[$lane].native | has("oci_reference") | tostring' "$CERT_MANIFEST") || return 1
+  fi
+  if [[ $uses_oci == true ]]; then
+    [[ -n ${CERT_NATIVE_BOOTSTRAP:-} && -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]] || {
+      echo 'native OCI requires the controller bootstrap descriptor and SHA-256' >&2; return 1; }
+    if [[ -n ${CERT_INPUT_MANIFEST:-} ]]; then
+      local frozen_sha
+      frozen_sha=$(/usr/bin/jq -er '.native_oci_reference.bootstrap_sha256' "$CERT_INPUT_MANIFEST") || return 1
+      [[ $frozen_sha == "$CERT_NATIVE_BOOTSTRAP_SHA256" ]] || {
+        echo 'native bootstrap digest differs from frozen case' >&2; return 1; }
+    fi
+    # Preserve sibling-module resolution for the frozen harness scripts.
+    python3() {
+      if [[ ${1:-} == "$CERT_DIR/"*.py ]]; then
+        /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" \
+          -c 'import os,runpy,sys; sys.argv=sys.argv[1:]; sys.path.append(os.path.dirname(sys.argv[0])); runpy.run_path(sys.argv[0],run_name="__main__")' "$@"
+      else
+        /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" "$@"
+      fi
+    }
+  fi
+  python3 -c 'import sys; sys.version_info >= (3, 12) or sys.exit("certification harness requires Python 3.12 or newer")' || return 1
   [[ -n "${CUDA_VISIBLE_DEVICES:-}" ]] || { echo 'select exactly one CUDA_VISIBLE_DEVICES GPU' >&2; return 2; }
   CERT_ATTEMPT="${CERT_ATTEMPT:-1}"
   [[ "$CERT_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || { echo 'CERT_ATTEMPT must be a positive integer' >&2; return 2; }

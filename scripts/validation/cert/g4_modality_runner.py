@@ -114,7 +114,7 @@ def run(args, config):
     first = (evidence / 'container-id.txt').read_text(encoding='utf-8').strip()
     if not first or any(c not in '0123456789abcdef' for c in first):
         raise ValueError('owned LLM server identity missing')
-    stop = subprocess.run(native_lane.command('stop') if is_native else ['docker', 'stop', '--time', '10', first], env=control_env, capture_output=True, text=True, timeout=30)
+    stop = subprocess.run(native_lane.command('stop') if is_native else ['docker', 'stop', '--time', '10', first], env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
     if stop.returncode:
         raise ValueError('could not stop owned LLM server before VLM')
     name = 'cert-g4-vlm-' + secrets.token_hex(12)
@@ -167,7 +167,7 @@ def run(args, config):
     finally:
         logs = subprocess.run(native_lane.command("logs", "vlm") if is_native else ['docker', 'logs', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g4-modality-vlm-server.log').write_text(logs.stdout + logs.stderr, encoding='utf-8')
-        cleanup = subprocess.run(native_lane.command("stop", "vlm") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=30)
+        cleanup = subprocess.run(native_lane.command("stop", "vlm") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
         (evidence / 'g4-modality-vlm-cleanup.txt').write_text(cleanup.stdout + cleanup.stderr, encoding='utf-8')
         if cleanup.returncode:
             raise ValueError('failed to remove owned VLM server')

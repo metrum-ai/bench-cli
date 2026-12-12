@@ -108,7 +108,7 @@ def run_cell(args, order, label="g3", extra_flags=(), concurrency=4, count=16, m
                 else:
                     raise ValueError("required pre-interruption populations or active server stream missing")
                 before = time.monotonic_ns()
-                stop = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=30)
+                stop = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
                 after = time.monotonic_ns()
                 restart = subprocess.run(start_cmd, env=control_env, capture_output=True, text=True, timeout=1830 if os.environ.get("CERT_MODE") == "native" else 30)
                 interruption.write_text(json.dumps({"order": order, "kill_start_ns": before, "kill_end_ns": after,

@@ -77,6 +77,8 @@ def check_record(record, candidate, root, as_of):
         if not isinstance(record.get("thresholds"), dict) or not record["thresholds"]:
             raise ValueError("missing thresholds")
         check_evidence(root, record.get("evidence_paths"))
+        import native_controller
+        native_controller.check_result(root, record)
         if timestamp(record.get("end_utc")) < timestamp(record.get("start_utc")):
             raise ValueError("end precedes start")
         if timestamp(record["end_utc"]) > as_of:
@@ -279,7 +281,7 @@ def validate(catalog, results, candidate, as_of, cadence=None, history=None, sel
             if result == "N-A" and any(entry["result"] == "FAIL" for entry in histories[case]):
                 raise ValueError("a failed case cannot be reclassified N-A")
             note = (f"carried from {source} to {candidate}" if source != candidate else "")
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, OSError) as exc:
             result = "FAIL"
             note = str(exc)
             errors.append(f"{case}: {note}")

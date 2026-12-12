@@ -136,7 +136,7 @@ def run(args, config):
             else:
                 raise ValueError('both endpoints did not answer before the interruption')
             start_utc, start_ns = now(), time.monotonic_ns()
-            killed = subprocess.run(native_lane.command("kill", "second") if is_native else ['docker', 'kill', second], env=control_env, capture_output=True, text=True, timeout=30)
+            killed = subprocess.run(native_lane.command("kill", "second") if is_native else ['docker', 'kill', second], env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
             end_ns, end_utc = time.monotonic_ns(), now()
             interruption = {'kill_start_utc': start_utc, 'kill_end_utc': end_utc, 'kill_start_ns': start_ns,
                             'kill_end_ns': end_ns, 'kill_exit': killed.returncode}
@@ -168,7 +168,7 @@ def run(args, config):
             err.close()
         logs = subprocess.run(native_lane.command("logs", "second") if is_native else ['docker', 'logs', name], env=control_env, capture_output=True, text=True, timeout=30)
         (evidence / 'g5-endpoints-server.log').write_text(logs.stdout + logs.stderr, encoding='utf-8')
-        cleanup = subprocess.run(native_lane.command("stop", "second") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=30)
+        cleanup = subprocess.run(native_lane.command("stop", "second") if is_native else ['docker', 'rm', '-f', name], env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
         (evidence / 'g5-endpoints-cleanup.txt').write_text(cleanup.stdout + cleanup.stderr, encoding='utf-8')
         if cleanup.returncode:
             raise ValueError('failed to remove owned second server')

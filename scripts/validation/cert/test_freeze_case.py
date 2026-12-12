@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import native_oci_reference as oci
 import freeze_case
 import selected_set
 from build_role_test_fixture import bind, bind_variant
@@ -86,7 +88,8 @@ class FreezeCaseTests(unittest.TestCase):
             self.assertIn(config["native"]["oci_reference"], manifest["inputs"])
             self.assertEqual(manifest["native_oci_reference"],
                              {"image": ref["image"], "engine": ref["engine"], "platform": ref["platform"],
-                              "sha256": digest(reference)})
+                              "sha256": digest(reference),
+                              "bootstrap_sha256": hashlib.sha256(oci.bootstrap_descriptor(ref)).hexdigest()})
 
     def test_reviewed_stock_image_freezes_with_hashed_hooks(self):
         import native_oci_reference as oci

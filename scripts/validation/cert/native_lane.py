@@ -18,10 +18,12 @@ if __name__ == "__main__":
 import manifest_tool
 import native_server
 ROLES = ("primary", "second", "vlm", "exporter")
+# Native teardown includes a full installed-file verification after termination.
+STOP_TIMEOUT = native_server.OCI_VERIFY_TIMEOUT + 30
 
 
 def command(action, role="primary"):
-    return [str(Path(sys.executable).absolute()), "-I", "-S", str(Path(__file__).resolve()), action, role]
+    return ["/bin/bash", "-p", str(HERE / "native_python.sh"), str(Path(__file__).resolve()), action, role]
 
 
 def restart_commands(identifier):
@@ -35,13 +37,13 @@ def states(root, role):
 
 
 def control(action, state, owner, port):
-    return [str(Path(sys.executable).absolute()), "-I", "-S", str(HERE / "native_server.py"), action,
+    return ["/bin/bash", "-p", str(HERE / "native_python.sh"), str(HERE / "native_server.py"), action,
             "--state-dir", str(state / "server"), "--owner", owner, "--port", str(port)]
 
 
 def control_environment():
     env = native_server.server_environment()
-    for name in ("CERT_NATIVE_OCI_LAYOUT", "POD_NAME"):
+    for name in ("CERT_NATIVE_OCI_LAYOUT", "CERT_NATIVE_BOOTSTRAP", "CERT_NATIVE_BOOTSTRAP_SHA256", "POD_NAME"):
         if name in os.environ:
             env[name] = os.environ[name]
     return env

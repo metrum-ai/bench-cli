@@ -182,7 +182,8 @@ def server_environment(cache=None):
              'OMP_NUM_THREADS', 'NVIDIA_VISIBLE_DEVICES', 'NVIDIA_DRIVER_CAPABILITIES')
     result = {name: os.environ[name] for name in names if name in os.environ}
     result.update(PATH='/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin',
-                  LANG='C.UTF-8', PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1')
+                  LANG='C.UTF-8', PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1',
+                  TORCHINDUCTOR_WORKER_START='spawn')
     if cache:
         result['PYTHONPYCACHEPREFIX'] = str(cache)
     return result
@@ -196,6 +197,21 @@ def reference_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+OCI_VERIFY_TIMEOUT = 1800
+
+
+def measure_installed(reference, cache):
+    oci = reference_module()
+    probe = oci.bootstrap_command(reference, cache, ['-X', 'pycache_prefix=' + str(cache),
+                                                      oci.__file__, '--verify-installed'])
+    checked = subprocess.run(probe, input=json.dumps(reference), capture_output=True, text=True,
+                             timeout=OCI_VERIFY_TIMEOUT, env=server_environment(cache))
+    require(checked.returncode == 0, 'installed OCI engine file verification failed: ' + checked.stderr.strip())
+    proof = json.loads(checked.stdout)
+    oci.check_receipt(reference, proof)
+    return proof
 
 
 def server_command(args):
@@ -218,19 +234,26 @@ def server_command(args):
         native_oci_reference = reference_module()
         require('wheels' not in config, 'native serving must select one provenance method')
         reference = native_oci_reference.trusted(args.image, config, args.oci_layout)
+        bootstrap_sha = hashlib.sha256(native_oci_reference.bootstrap_descriptor(reference)).hexdigest()
+        if getattr(args, 'require_controller_bootstrap', False):
+            require(os.environ.get('CERT_NATIVE_BOOTSTRAP_VERIFIED') == bootstrap_sha,
+                    'native OCI start requires the verified controller bootstrap')
         # Rehash using the same isolated interpreter and import path as the server.
         # Source and extensions are authenticated; old bytecode caches are ignored.
         cache = args.state_dir / 'native-bytecode'
         cache.mkdir(mode=0o700)
         launch_options.extend(['-S', '-B', '-X', 'pycache_prefix=' + str(cache)])
-        bootstrap = 'import sys; sys.path.extend(' + repr(native_oci_reference.import_paths(reference)) + '); '
-        probe = [python, *launch_options, native_oci_reference.__file__, '--verify-installed']
-        checked = subprocess.run(probe, input=json.dumps(reference), capture_output=True, text=True, timeout=1800,
-                                 env=server_environment(cache))
-        require(checked.returncode == 0, 'installed OCI engine file verification failed: ' + checked.stderr.strip())
-        provenance = json.loads(checked.stdout)
-        native_oci_reference.check_receipt(reference, provenance)
-        provenance['reference_sha256'] = config['oci_reference']['sha256']
+        python = Path(native_oci_reference.check_interpreter(reference))
+        bootstrap = 'import sys; sys.path[:] = ' + repr(native_oci_reference.runtime_paths(reference)) + '; '
+        provenance = measure_installed(reference, cache)
+        provenance['start_measurement_sha256'] = hashlib.sha256(native_oci_reference.encoded(provenance)).hexdigest()
+        pin = config['oci_reference']
+        reference_bytes = Path(pin['path']).read_bytes()
+        require(hashlib.sha256(reference_bytes).hexdigest() == pin['sha256'] and json.loads(reference_bytes) == reference,
+                'verified OCI reference changed during launch')
+        with (args.state_dir / 'native-verification-reference.json').open('xb') as stream:
+            stream.write(reference_bytes)
+        provenance['reference_sha256'] = pin['sha256']
         if args.verify_runtime_image:
             provenance.update(runtime_image(args.image))
     elif 'wheels' in config:
@@ -238,8 +261,12 @@ def server_command(args):
         provenance = {'wheel_sha256': hashes}
     else:
         provenance = runtime_image(args.image)
-    identity = json.loads(subprocess.check_output([python, *launch_options, '-c', bootstrap + IDENTITY, engine], timeout=60,
-                                                  env=server_environment()))
+    identity_args = [*launch_options, '-c', bootstrap + IDENTITY, engine]
+    if 'oci_reference' in config:
+        identity_command = native_oci_reference.bootstrap_command(reference, cache, identity_args)
+    else:
+        identity_command = [str(python), *identity_args]
+    identity = json.loads(subprocess.check_output(identity_command, timeout=120, env=server_environment()))
     require(identity['version'] == config['version'], 'installed engine version mismatch')
     require(config['source_revision'] in [*identity['revisions'], provenance.get('image_revision'), provenance.get('source_revision')],
             'engine source revision not corroborated by installed package or runtime image')
@@ -247,8 +274,11 @@ def server_command(args):
                       executable=identity['executable'])
     blocked = {'--host', '--port', '--revision', '--model', '--uds', '--config'}
     require(all(flag.split('=')[0] not in blocked for flag in args.flags), 'native flags override a pinned field')
-    return ([str(python), *launch_options, '-c', bootstrap + ENTRY, 'serve', args.model, '--revision', args.revision,
-             '--host', '127.0.0.1', '--port', str(args.port), *args.flags], provenance)
+    engine_args = [*launch_options, '-c', bootstrap + ENTRY, 'serve', args.model, '--revision', args.revision,
+                   '--host', '127.0.0.1', '--port', str(args.port), *args.flags]
+    if 'oci_reference' in config:
+        return native_oci_reference.bootstrap_command(reference, cache, engine_args), provenance
+    return [str(python), *engine_args], provenance
 
 
 def proc(pid):
@@ -263,23 +293,24 @@ def proc(pid):
 def processes(record):
     # The kernel can recycle a session leader's PID after its session ends.
     # Sample the leader identity across the scan before trusting a numeric SID.
+    start = record['start_ticks']
     leader = proc(record['pid'])
-    reused = leader is not None and leader[3] != record['start_ticks']
-    result = set()
+    observations = [leader]
+    members = {}
     children = {}
     for directory in Path('/proc').iterdir():
         if directory.name.isdigit():
             pid = int(directory.name)
             stat = proc(pid)
-            if pid == record['pid'] and stat and stat[3] != record['start_ticks']:
-                reused = True
+            if pid == record['pid']:
+                observations.append(stat)
             if stat and stat[0] != 'Z':
                 children.setdefault(stat[1], []).append(pid)
                 if stat[2] == record['pid']:
-                    result.add(pid)
-    leader = proc(record['pid'])
-    if reused or (leader is not None and leader[3] != record['start_ticks']):
-        result.clear()
+                    members[pid] = stat[3]
+    observations.append(proc(record['pid']))
+    replacement = min((stat[3] for stat in observations if stat and stat[3] != start), default=None)
+    result = {pid for pid, born in members.items() if born >= start and (replacement is None or born < replacement)}
     # The leader is a Linux child subreaper. A worker that starts its own
     # session remains its descendant even after intermediate parents exit.
     pending = list(result)
@@ -371,12 +402,28 @@ def ownership(args):
     require(record['owner'] == args.owner and record['port'] == args.port
             and record['boot_id'] == Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
             'native ownership or boot mismatch')
+    if 'oci_reference_sha256' in record and getattr(args, 'require_controller_bootstrap', False):
+        require(record.get('bootstrap_sha256') and record['bootstrap_sha256'] == os.environ.get('CERT_NATIVE_BOOTSTRAP_VERIFIED'),
+                'native OCI lifecycle requires the verified controller bootstrap')
     return record
 
 
 def cleanup(args):
     record = ownership(args)
     observed = terminate(record, args.operation == 'kill')
+    if 'oci_reference_sha256' in record:
+        failure = args.state_dir / 'native-verification-error.json'
+        require(not failure.exists(), 'previous stop-time OCI verification failed for this generation')
+        try:
+            source = json.loads((args.state_dir / 'native-provenance.json').read_bytes())
+            reference = (args.state_dir / 'native-verification-reference.json').read_bytes()
+            require(hashlib.sha256(reference).hexdigest() == record['oci_reference_sha256'] == source['reference_sha256'],
+                    'retained native OCI reference changed')
+            observed['stop_measurement'] = measure_installed(json.loads(reference), args.state_dir / 'native-bytecode')
+            reference_module().check_measurements(source, observed)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            write_json(failure, {'error': str(exc)})
+            raise
     write_json(args.state_dir / 'native-cleanup.json', {'cleanup': 'verified', 'owner': args.owner,
                'pid': record['pid'], 'start_ticks': record['start_ticks'], 'port': args.port, **observed})
 
@@ -424,14 +471,24 @@ def start(args):
             with (state / 'native-server.log').open('xb') as log:
                 cache = state / 'native-bytecode' if provenance.get('verification_method') == 'oci_engine_files' else None
                 environment = server_environment(cache)
-                child = subprocess.Popen([sys.executable, '-I', '-S', __file__, '_supervise', *command],
-                                         env=environment, stdin=subprocess.PIPE,
+                supervisor = [sys.executable, '-I', '-S', __file__, '_supervise', *command]
+                if cache:
+                    retained = (state / 'native-verification-reference.json').read_bytes()
+                    require(hashlib.sha256(retained).hexdigest() == provenance['reference_sha256'],
+                            'retained native OCI reference changed')
+                    supervisor = reference_module().bootstrap_command(json.loads(retained), cache,
+                                                                      [__file__, '_supervise', *command])
+                child = subprocess.Popen(supervisor, env=environment, stdin=subprocess.PIPE,
                                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
                 if group:
                     (group / 'cgroup.procs').write_text(str(child.pid))
                 record = {'pid': child.pid, 'start_ticks': proc(child.pid)[3],
                           'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
                           'port': args.port, 'owner': args.owner, 'cgroup': str(group) if group else None}
+                if provenance.get('verification_method') == 'oci_engine_files':
+                    record['oci_reference_sha256'] = provenance['reference_sha256']
+                    record['bootstrap_sha256'] = hashlib.sha256(reference_module().bootstrap_descriptor(
+                        json.loads(retained))).hexdigest()
                 write_json(state / 'native-ownership.json', record)
                 child.stdin.write(b'1')
                 child.stdin.close()
@@ -465,7 +522,7 @@ def start(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('operation', choices=('start', 'stop', 'status', 'logs', 'verify', 'kill'))
     parser.add_argument('--state-dir', type=Path, required=True)
     parser.add_argument('--owner', required=True)
@@ -485,6 +542,7 @@ def main():
     separator = argv.index('--') if '--' in argv else len(argv)
     args = parser.parse_args(argv[:separator])
     args.flags = argv[separator + 1:]
+    args.require_controller_bootstrap = True
     args.state_dir = args.state_dir.resolve()
     require(re.fullmatch(r'[a-f0-9]{32}', args.owner) and 0 < args.port < 65536, 'invalid native owner or port')
     if args.operation == 'start':
@@ -496,7 +554,13 @@ def main():
             cleanup(args)
         elif args.operation == 'verify':
             require(not processes(record) and not listen_inodes(args.port), 'native cleanup verification failed')
-            require((args.state_dir / 'native-cleanup.json').is_file(), 'missing native cleanup receipt')
+            receipt = args.state_dir / 'native-cleanup.json'
+            require(receipt.is_file(), 'missing native cleanup receipt')
+            if 'oci_reference_sha256' in record:
+                require(not (args.state_dir / 'native-verification-error.json').exists(),
+                        'previous stop-time OCI verification failed for this generation')
+                source = json.loads((args.state_dir / 'native-provenance.json').read_bytes())
+                reference_module().check_measurements(source, json.loads(receipt.read_bytes()))
         elif args.operation == 'status':
             require(owns_listener(record), 'native server is not listening')
         else:

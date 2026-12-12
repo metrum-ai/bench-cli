@@ -72,7 +72,7 @@ def main():
             else:
                 raise ValueError('a completed first stage and active second-stage stream were not observed')
             start_ns = time.monotonic_ns()
-            killed = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=30)
+            killed = subprocess.run(kill_cmd, env=control_env, capture_output=True, text=True, timeout=native_lane.STOP_TIMEOUT if control_env is not None else 30)
             end_ns = time.monotonic_ns()
             started = subprocess.run(start_cmd, env=control_env, capture_output=True, text=True, timeout=1830 if os.environ.get("CERT_MODE") == "native" else 30)
             interruption = {'kill_start_ns': start_ns, 'kill_end_ns': end_ns, 'kill_exit': killed.returncode, 'start_exit': started.returncode}

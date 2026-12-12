@@ -468,11 +468,7 @@ fn run_native(
         .as_ref()
         .context("native serving requires --cert-owner")?;
     let operation = args.operation.as_str();
-    let python = ["/usr/local/bin/python3", "/usr/bin/python3"]
-        .into_iter()
-        .find(|path| std::path::Path::new(path).is_file())
-        .context("native serving requires a system Python interpreter")?;
-    let mut command = Command::new(python);
+    let mut command = Command::new("/bin/bash");
     command.env_clear();
     for key in [
         "HOME",
@@ -487,6 +483,9 @@ fn run_native(
         "NVIDIA_DRIVER_CAPABILITIES",
         "POD_NAME",
         "CERT_NATIVE_OCI_LAYOUT",
+        "CERT_NATIVE_BOOTSTRAP",
+        "CERT_NATIVE_BOOTSTRAP_SHA256",
+        "CERT_INPUT_MANIFEST",
     ] {
         if let Some(value) = env::var_os(key) {
             command.env(key, value);
@@ -495,7 +494,8 @@ fn run_native(
     command
         .env("PATH", "/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin")
         .env("LANG", "C.UTF-8")
-        .args(["-I", "-S"])
+        .arg("-p")
+        .arg(args.root.join("scripts/validation/cert/native_python.sh"))
         .arg(args.root.join("scripts/validation/cert/native_server.py"))
         .arg(if operation == "print" {
             "start"
@@ -553,8 +553,7 @@ fn run_native(
     }
     if operation == "print" {
         println!(
-            "{} {}",
-            python,
+            "/bin/bash {}",
             command
                 .get_args()
                 .map(|arg| shell_quote(&arg.to_string_lossy()))

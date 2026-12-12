@@ -79,6 +79,47 @@ class NativeLaneTests(unittest.TestCase):
             self.assertNotIn("VLLM_PLUGINS", native_lane.lane_environment())
         self.assertEqual(json.loads(value), [1, 1, None, None, "G1", False])
 
+    def test_oci_lane_requires_controller_bootstrap_before_python(self):
+        from test_native_oci_reference import OciFixture
+        import native_oci_reference as oci
+        self.config["native"]["oci_reference"] = {"path": "unused", "sha256": "a" * 64}
+        self.manifest.write_text(json.dumps({"lanes": {"G1": self.config}}))
+        env = {"CERT_MODE": "native", "CERT_MANIFEST": str(self.manifest), "CERT_LANE": "G1",
+               "CERT_NATIVE_ROOT": str(self.state)}
+        def status():
+            return subprocess.run(native_lane.command("status"), env=env, capture_output=True, text=True)
+        def preflight():
+            return subprocess.run(["/bin/bash", "-p", str(native_lane.HERE / "lane-g1.sh"),
+                                   "--candidate", str(self.bin), "--baseline", str(self.bin),
+                                   "--out", str(self.root / "result"), "--manifest", str(self.manifest)],
+                                  env=env, capture_output=True, text=True)
+        self.assertIn("requires the controller bootstrap descriptor", preflight().stderr)
+        missing = status()
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("requires the controller bootstrap descriptor", missing.stderr)
+
+        fixture = OciFixture(self.root / "isolated")
+        descriptor = self.root / "bootstrap"
+        descriptor.write_bytes(oci.bootstrap_descriptor(fixture.reference))
+        env.update(CERT_NATIVE_BOOTSTRAP=str(descriptor), CERT_NATIVE_BOOTSTRAP_SHA256=oci.hashed(descriptor))
+        altered = fixture.site.parent / "unexpected_module.py"
+        altered.write_text("# extra startup input\n")
+        self.assertIn("standard-library layout mismatch", preflight().stderr)
+        failed = status()
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("standard-library layout mismatch", failed.stderr)
+        altered.unlink()
+        self.assertIn("select exactly one CUDA_VISIBLE_DEVICES", preflight().stderr)
+        launcher = subprocess.run(["/bin/bash", "-p", str(native_lane.HERE / "native_bootstrap.sh"), "--run",
+                                   str(descriptor), env["CERT_NATIVE_BOOTSTRAP_SHA256"],
+                                   str(native_lane.HERE / "case_launcher.py"), "--help"],
+                                  env=env, capture_output=True, text=True)
+        self.assertEqual(launcher.returncode, 0, launcher.stderr)
+        self.assertIn("--manifest", launcher.stdout)
+        control = status()
+        self.assertNotEqual(control.returncode, 0)
+        self.assertIn("missing native ownership record", control.stderr)
+
     def test_cleanup_rechecks_late_listener_and_defers_publication(self):
         import socket
         with socket.socket() as listener:

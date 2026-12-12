@@ -35,6 +35,13 @@ inputs prevent PASS; failed attempts retain actual/null hashes with explicit
 JSON report/sheet rows; it never constructs a PASS for a missing result. Full
 catalog acceptance still requires `validate_results.py`.
 
+For native OCI runs, set `CERT_NATIVE_CONTROLLER_RECEIPTS` on the reporting
+host to the original controller directory kept separately from the run. It
+contains the authenticated per-case launch receipts and their frozen OCI
+reference files. Both report commands verify every inference generation
+against those inputs, including secondary servers, VLM servers and restarts.
+See the controller setup in [Serving](../../../docs/SERVING.md).
+
 Append phase observations at the actual event, never reconstruct them later:
 
 ```sh
@@ -422,9 +429,12 @@ and Debian `sitecustomize.py` have pinned paths and content hashes. Each
 server receipt records these and the entry-point metadata hashes under
 `allowed_hooks`. Generate references with `native_oci_reference.py` against the complete OCI
 layout. Supply the first image layer's digest. Pass `--native-oci-layout` to
-`freeze_case.py` to independently reproduce the version 4 reference. The
-isolated verifier checks the entire package tree, installed distributions
-and registered vLLM plugins. Keep the per-distribution RECORD hashes,
+`freeze_case.py` to independently reproduce the version 5 reference. Generate the companion
+descriptor using `--bootstrap-out`. Set `CERT_NATIVE_BOOTSTRAP` to the staged
+descriptor and `CERT_NATIVE_BOOTSTRAP_SHA256` to its controller-pinned digest.
+The shell guard checks the interpreter and its initial library paths before
+Python starts. The isolated verifier checks every measured import root and
+enumerates plugins using the serving path. Keep the per-distribution RECORD hashes,
 environment inventory and independent runtime receipt with the result.
 
 For environments that expose current-container runtime metadata, a filtered local

@@ -51,7 +51,8 @@ def native_reference(args, config):
         oci.check_receipt(ref, source)
         if source.get("reference_sha256") != config["native"]["oci_reference"]["sha256"]:
             raise ValueError("native reference provenance does not match the frozen OCI reference")
-        bootstrap = "import sys; sys.path.extend(" + repr(oci.import_paths(ref)) + "); "
+        python = Path(oci.check_interpreter(ref))
+        bootstrap = "import sys; sys.path[:] = " + repr(oci.runtime_paths(ref)) + "; "
     elif "wheels" in config["native"]:
         venv = args.out.resolve() / "native-state/primary-0001/server/venv"
         python = venv / "bin/python"
@@ -64,8 +65,11 @@ def native_reference(args, config):
         bootstrap = "import site,sys; sys.path.extend(site.getsitepackages()); "
     if Path(source["python"]) != python:
         raise ValueError("native reference interpreter differs from the serving interpreter")
-    command = [str(python), "-I", "-S", "-B", "-X", f"pycache_prefix={cache}",
-               "-c", bootstrap + native_server.ENTRY]
+    python_args = ["-X", f"pycache_prefix={cache}", "-c", bootstrap + native_server.ENTRY]
+    if "oci_reference" in config["native"]:
+        command = oci.bootstrap_command(ref, cache, python_args)
+    else:
+        command = [str(python), "-I", "-S", "-B", *python_args]
     env = native_server.server_environment(cache)
     env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OPENAI_API_KEY="dummy")
     return command, env
@@ -78,11 +82,12 @@ def run_recorded(args, name, command, env=None):
     with proxy_err.open("wb") as err:
         proxy_command = [sys.executable]
         if env is not None:
-            proxy_command.extend(["-I", "-S"])
+            import native_lane
+            proxy_command = ["/bin/bash", "-p", str(Path(__file__).with_name("native_python.sh"))]
         proxy = subprocess.Popen([*proxy_command, str(Path(__file__).with_name("trace_proxy.py")),
                                   "--listen-port", str(args.proxy_port), "--upstream-port", str(args.port),
                                   "--out", str(trace), "--record-request-identity"], stdout=subprocess.DEVNULL,
-                                 stderr=err, cwd=ROOT, env=env)
+                                 stderr=err, cwd=ROOT, env=native_lane.lane_environment() if env is not None else None)
         try:
             g6_counter_runner.wait_for_proxy(args.proxy_port, proxy)
             code = l1_runner.call(command, evidence / f"comp-{name}-stdout.txt", evidence / f"comp-{name}-stderr.txt", 3600, env=env)

@@ -22,6 +22,16 @@ fn native_start_preserves_manifest_arguments_and_records_observed_engine() {
     fs::create_dir(&state).unwrap();
     let helper = root.path().join("scripts/validation/cert/native_server.py");
     fs::create_dir_all(helper.parent().unwrap()).unwrap();
+    let wrapper = Path::new("scripts/validation/cert/native_python.sh");
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(wrapper),
+        root.path().join(wrapper),
+    )
+    .unwrap();
+    let config = root.path().join("frozen.json");
+    fs::write(&config, "{}").unwrap();
     fs::write(&helper, concat!(
         "import json,pathlib,sys\n",
         "assert sys.argv[1] == 'start'\n",
@@ -43,9 +53,9 @@ fn native_start_preserves_manifest_arguments_and_records_observed_engine() {
             "--native-state-dir",
         ])
         .arg(state)
+        .args(["--native-config"])
+        .arg(config)
         .args([
-            "--native-config",
-            "frozen.json",
             "--model-revision",
             &"b".repeat(40),
             "--native-args-json",

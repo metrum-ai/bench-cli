@@ -13,17 +13,10 @@ import shutil
 import sys
 
 import manifest_tool
-import native_oci_reference
 import perf_baseline
 import perf_evidence_checks
 import perf_legacy_oracle
 import result_writer
-
-
-def check_oci_receipt(ref, reference_sha256, server):
-    if server.get('reference_sha256') != reference_sha256:
-        raise ValueError('native OCI reference hash mismatch')
-    native_oci_reference.check_receipt(ref, server)
 
 
 def compare_bundle(root, case, lane, model_tag, manifest, manifest_hash, candidate_sha, recorded_root=None):
@@ -56,12 +49,7 @@ def compare_bundle(root, case, lane, model_tag, manifest, manifest_hash, candida
                 raise ValueError(f'{case} native wheel set mismatch')
         elif 'oci_reference' in identity:
             import native_controller
-            ref, hashes = native_controller.verify(case, root / 'evidence/native-freeze.json', config)
-            if any(record.get('input_hashes', {}).get(key) != value for key, value in hashes.items()):
-                raise ValueError(f'{case} native controller or freeze hash mismatch')
-            for name, observed in versions['native_servers'].items():
-                if name.startswith('primary-'):
-                    check_oci_receipt(ref, hashes['native_oci_reference'], observed)
+            native_controller.check_result(root, record, required=True)
         elif server.get('runtime_image_digest') != config['image'].partition('@')[2]:
             raise ValueError(f'{case} native image digest mismatch')
     perf = root / 'evidence/perf'
