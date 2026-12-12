@@ -5,6 +5,12 @@
 set -euo pipefail
 export LC_ALL=C
 pins=$(realpath -m -- "${BASH_SOURCE[0]%/*}/locks/native-tools-linux-x86_64.sha256")
+# Bind a successful host check to this private state directory and boot.
+platform_receipt() {
+  printf 'glibc=%s\nboot_id=%s\nstate=%s\ndirectory=%s\nprobe_sha256=%s\npidfd_open=ok\npidfd_send_signal=ok\n' \
+    "$version" "$(< /proc/sys/kernel/random/boot_id)" "$state" "$(stat -c '%d:%i' -- "$state")" "$probe_digest"
+}
+
 case "${1:-}" in
   platform)
     version=$(getconf GNU_LIBC_VERSION 2>/dev/null || :)
@@ -12,6 +18,24 @@ case "${1:-}" in
        (( BASH_REMATCH[1] < 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] < 36) )); then
       echo "native mode requires glibc 2.36 or newer; detected ${version:-unknown libc}" >&2
       exit 1
+    fi
+    state=${2:-}
+    if [[ -n $state ]]; then
+      state=$(realpath -m -- "$state")
+      receipt="$state/platform-probe.receipt"
+      probe_digest=$(sha256sum < "${BASH_SOURCE[0]}")
+      probe_digest=${probe_digest%% *}
+      # The parent exists before a successful bootstrap creates state. Lock
+      # its directory inode so a refused probe leaves no controller files.
+      parent=$(dirname -- "$state")
+      while [[ ! -d $parent ]]; do parent=$(dirname -- "$parent"); done
+      exec 8<"$parent"
+      flock -x 8
+      if [[ ${3:-} != refresh && -f $receipt && ! -L $receipt && -O $receipt ]] &&
+         [[ $(stat -c '%a:%h' -- "$receipt") == 600:1 ]] &&
+         cmp -s -- "$receipt" <(platform_receipt); then
+        exit 0
+      fi
     fi
     # Probe the actual libc and kernel before bootstrapping any Python.
     work=$(mktemp -d)
@@ -39,6 +63,14 @@ C
       exit 1
     fi
     "$work/pidfd" || { echo 'native mode requires working pidfd_open and pidfd_send_signal' >&2; exit 1; }
+    if [[ -n $state ]]; then
+      umask 077
+      mkdir -p -- "$state"
+      temp_receipt=$(mktemp -- "$state/.platform-probe.XXXXXXXX")
+      trap 'rm -f -- "$temp_receipt"; rm -rf -- "$work"' EXIT
+      platform_receipt > "$temp_receipt"
+      mv -T -- "$temp_receipt" "$receipt"
+    fi
     ;;
   clean-probe-bytecode)
     # Only call this on a private, freshly installed interpreter, before use.

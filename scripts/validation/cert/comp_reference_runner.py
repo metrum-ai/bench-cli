@@ -6,11 +6,13 @@
 Implements prospectively approved r3; GPU-development outcomes are not certification.
 """
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -38,7 +40,21 @@ def pinned_file(value, label):
     return path
 
 
-def native_reference(args, config):
+@contextlib.contextmanager
+def client_home(out, role):
+    home = native_server.create_home(out.resolve() / "native-state", secrets.token_hex(16))
+    identity = native_server.home_identity(home)
+    try:
+        yield home
+    finally:
+        if native_server.home_identity(home) != identity:
+            raise ValueError("comparison client home identity changed")
+        native_server.write_json(out / "evidence" / f"comp-{role}-jit.json",
+                                 {"jit_files": native_server.jit_hashes(home)})
+        shutil.rmtree(home)
+
+
+def native_reference(args, config, home):
     """Run the comparator from the primary server's locked environment."""
     source = json.loads((args.out / "evidence/primary-0001-native-provenance.json").read_text())
     directory = args.out.resolve() / "native-state/runtime"
@@ -47,7 +63,7 @@ def native_reference(args, config):
         raise ValueError("native reference differs from the serving environment")
     python = Path(current["python"])
     command = [str(python), "-I", "-B", "-c", native_server.ENTRY]
-    env = native_server.server_environment(python.parent.parent, directory.parent)
+    env = native_server.server_environment(python.parent.parent, home)
     env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OPENAI_API_KEY="dummy")
     return command, env
 
@@ -144,33 +160,38 @@ def main():
                      "--extra-body-json", '{"seed":42,"chat_template_kwargs":{"enable_thinking":true}}']
         native_mode = config.get("mode") == "native"
         reference_env = None
-        if native_mode:
-            reference, reference_env = native_reference(args, config)
-            tokenizer = str(Path(cache) / f"models--{args.model.replace('/', '--')}" / "snapshots" / args.revision)
-        else:
-            reference = ["docker", "run", "--name", container, "--pull", "never", "--network", "host",
-                         "--env", "HF_HUB_OFFLINE=1", "--env", "TRANSFORMERS_OFFLINE=1", "--env", "OPENAI_API_KEY=dummy",
-                         "--mount", f"type=bind,src={Path(cache).resolve()},dst=/root/.cache/huggingface/hub,readonly",
-                         "--mount", f"type=bind,src={sharegpt},dst=/inputs/prompts.json,readonly",
-                         "--mount", f"type=bind,src={evidence},dst=/evidence", "--entrypoint", "vllm", args.image]
-        reference += ["bench", "serve", "--backend", "openai-chat", "--base-url", f"http://localhost:{args.proxy_port}",
-                     "--endpoint", "/v1/chat/completions", "--model", args.model, "--tokenizer", tokenizer,
-                     "--dataset-name", "sharegpt", "--dataset-path", str(sharegpt) if native_mode else "/inputs/prompts.json",
-                     "--disable-shuffle", "--no-oversample", "--sharegpt-output-len", str(cap), "--num-prompts", "64",
-                     "--max-concurrency", "1", "--temperature", "0", "--seed", "42", "--num-warmups", "0",
-                     "--extra-body", '{"seed":42,"chat_template_kwargs":{"enable_thinking":true}}', "--disable-tqdm",
-                     "--save-result", "--save-detailed", "--result-dir", str(evidence) if native_mode else "/evidence", "--result-filename", "comp-reference-result.json"]
-        (evidence / "comp-commands.json").write_text(json.dumps({"candidate": candidate, "reference": reference}, indent=2) + "\n")
-        code, candidate_trace = run_recorded(args, "candidate", candidate, native_server.server_environment(state=args.out) if native_mode else None)
-        result["candidate_exit"] = code
-        try:
-            code, reference_trace = run_recorded(args, "reference", reference, reference_env)
-            result["reference_exit"] = code
-        finally:
-            if not native_mode:
-                cleanup = subprocess.run(["docker", "rm", "-f", container], capture_output=True, text=True, timeout=30)
-                (evidence / "comp-reference-cleanup.txt").write_text(cleanup.stdout + cleanup.stderr)
-                cleanup_failed = cleanup.returncode != 0
+        candidate_env = None
+        with contextlib.ExitStack() as homes:
+            if native_mode:
+                candidate_home = homes.enter_context(client_home(args.out, "candidate"))
+                candidate_env = native_server.server_environment(home=candidate_home)
+                reference_home = homes.enter_context(client_home(args.out, "reference"))
+                reference, reference_env = native_reference(args, config, reference_home)
+                tokenizer = str(Path(cache) / f"models--{args.model.replace('/', '--')}" / "snapshots" / args.revision)
+            else:
+                reference = ["docker", "run", "--name", container, "--pull", "never", "--network", "host",
+                             "--env", "HF_HUB_OFFLINE=1", "--env", "TRANSFORMERS_OFFLINE=1", "--env", "OPENAI_API_KEY=dummy",
+                             "--mount", f"type=bind,src={Path(cache).resolve()},dst=/root/.cache/huggingface/hub,readonly",
+                             "--mount", f"type=bind,src={sharegpt},dst=/inputs/prompts.json,readonly",
+                             "--mount", f"type=bind,src={evidence},dst=/evidence", "--entrypoint", "vllm", args.image]
+            reference += ["bench", "serve", "--backend", "openai-chat", "--base-url", f"http://localhost:{args.proxy_port}",
+                         "--endpoint", "/v1/chat/completions", "--model", args.model, "--tokenizer", tokenizer,
+                         "--dataset-name", "sharegpt", "--dataset-path", str(sharegpt) if native_mode else "/inputs/prompts.json",
+                         "--disable-shuffle", "--no-oversample", "--sharegpt-output-len", str(cap), "--num-prompts", "64",
+                         "--max-concurrency", "1", "--temperature", "0", "--seed", "42", "--num-warmups", "0",
+                         "--extra-body", '{"seed":42,"chat_template_kwargs":{"enable_thinking":true}}', "--disable-tqdm",
+                         "--save-result", "--save-detailed", "--result-dir", str(evidence) if native_mode else "/evidence", "--result-filename", "comp-reference-result.json"]
+            (evidence / "comp-commands.json").write_text(json.dumps({"candidate": candidate, "reference": reference}, indent=2) + "\n")
+            code, candidate_trace = run_recorded(args, "candidate", candidate, candidate_env)
+            result["candidate_exit"] = code
+            try:
+                code, reference_trace = run_recorded(args, "reference", reference, reference_env)
+                result["reference_exit"] = code
+            finally:
+                if not native_mode:
+                    cleanup = subprocess.run(["docker", "rm", "-f", container], capture_output=True, text=True, timeout=30)
+                    (evidence / "comp-reference-cleanup.txt").write_text(cleanup.stdout + cleanup.stderr)
+                    cleanup_failed = cleanup.returncode != 0
         for name, path in (("candidate_clock_gaps", candidate_trace), ("reference_clock_gaps", reference_trace)):
             result[name] = checks.observed_clock_gaps(path.read_text(encoding="utf-8"))
         native = json.loads((evidence / "comp-reference-result.json").read_text(encoding="utf-8"))

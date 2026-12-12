@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -54,10 +55,48 @@ ENTRY = ("import importlib.metadata as m,sys; "
          "sys.argv[0]='vllm'; sys.exit(ep.load()())")
 
 
+def create_home(state, owner):
+    require(re.fullmatch('[0-9a-f]{32}', owner), 'invalid native home owner')
+    require(state.resolve() == state, 'redirected native home root')
+    state.mkdir(mode=0o700, exist_ok=True)
+    require(state.resolve(strict=True) == state, 'redirected native home root')
+    home = state / ('home-' + owner)
+    home.mkdir(mode=0o700)
+    return home
+
+
+def home_identity(home):
+    require(home.resolve(strict=True) == home, 'redirected native home')
+    info = home.stat()
+    require(stat.S_ISDIR(info.st_mode), 'invalid native home')
+    return [info.st_dev, info.st_ino]
+
+
+def jit_hashes(home):
+    """Retain file hashes from JIT caches; skip model weights and external links."""
+    result = {}
+    cache = home / '.cache'
+    if cache.is_symlink():
+        return result
+    def walk_error(exc):
+        raise exc
+
+    for engine in ('flashinfer', 'triton', 'torchinductor', 'torch_extensions', 'vllm'):
+        root = cache / engine
+        if not root.exists() or root.is_symlink():
+            continue
+        for directory, _, files in os.walk(root, onerror=walk_error, followlinks=False):
+            for name in files:
+                path = Path(directory) / name
+                if stat.S_ISREG(path.lstat().st_mode):
+                    result[str(path.relative_to(home))] = file_digest(path)
+    return dict(sorted(result.items()))
+
+
 # The controller starts this script with an isolated interpreter. Child
 # processes inherit only the following operational inputs. In particular the
 # loader, Python import system and engine plugin selection use no ambient flags.
-def server_environment(venv=None, state=None):
+def server_environment(venv=None, home=None):
     names = ('CUDA_VISIBLE_DEVICES', 'HF_HOME', 'HF_HUB_CACHE',
              'HF_HUB_OFFLINE', 'HF_TOKEN', 'HF_HUB_DISABLE_XET',
              'OMP_NUM_THREADS', 'NVIDIA_VISIBLE_DEVICES', 'NVIDIA_DRIVER_CAPABILITIES')
@@ -65,9 +104,8 @@ def server_environment(venv=None, state=None):
     result.update(PATH='/usr/local/bin:/usr/bin:/bin',
                   LANG='C.UTF-8', PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1',
                   TORCHINDUCTOR_WORKER_START='spawn')
-    require(venv is None or state is not None, 'engine needs a private state directory')
-    if state is not None:
-        home = Path(tempfile.mkdtemp(prefix='home-', dir=state))
+    require(venv is None or home is not None, 'engine needs a private state directory')
+    if home is not None:
         cache = home / '.cache'
         result.update(HOME=str(home), XDG_CACHE_HOME=str(cache),
                       TRITON_CACHE_DIR=str(cache / 'triton'),
@@ -303,11 +341,59 @@ def ownership(args):
     return record
 
 
+def check_cleanup_receipt(path, record):
+    # Never promote or trust a redirected receipt, including a broken symlink.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), 'invalid native cleanup receipt file')
+        saved = json.load(stream)
+    require(all(saved.get(key) == record[key] for key in ('owner', 'pid', 'start_ticks', 'port')) and
+            saved.get('cleanup') == 'verified' and saved.get('owned_processes') == [] and
+            saved.get('listening') is False, 'native cleanup receipt mismatch')
+    if 'home_identity' in record:
+        tracking = 'cgroup-and-subreaper' if record['cgroup'] else 'session-and-subreaper-only'
+        require(saved.get('home_identity') == record['home_identity'] and
+                saved.get('signal_methods') in ([], ['pidfd']) and saved.get('process_tracking') == tracking,
+                'native cleanup ownership mismatch')
+        hashes = saved.get('jit_files')
+        require(isinstance(hashes, dict) and all(Path(name).parts[:1] == ('.cache',) and
+                '..' not in Path(name).parts and isinstance(digest, str) and re.fullmatch('[0-9a-f]{64}', digest)
+                for name, digest in hashes.items()), 'invalid native JIT evidence')
+
+
 def cleanup(args):
     record = ownership(args)
     observed = terminate(record, args.operation == 'kill')
-    write_json(args.state_dir / 'native-cleanup.json', {'cleanup': 'verified', 'owner': args.owner,
-               'pid': record['pid'], 'start_ticks': record['start_ticks'], 'port': args.port, **observed})
+    receipt = args.state_dir / 'native-cleanup.json'
+    pending = args.state_dir / 'native-cleanup-pending.json'
+    home = args.state_dir / 'native-state' / ('home-' + args.owner)
+    bound_home = 'home_identity' in record
+    # Retain the measured signal methods and JIT hashes across a partial
+    # deletion or a repeat stop after the private home has already gone.
+    if bound_home:
+        require(home.parent.resolve(strict=True) == home.parent, 'redirected native home root')
+    if os.path.lexists(receipt):
+        check_cleanup_receipt(receipt, record)
+        require(not os.path.lexists(pending), 'conflicting native cleanup receipts')
+        require(not bound_home or not os.path.lexists(home), 'native home remains after cleanup')
+        return
+    if bound_home and os.path.lexists(home):
+        require(home_identity(home) == record['home_identity'], 'native home identity changed')
+    if os.path.lexists(pending):
+        check_cleanup_receipt(pending, record)
+    else:
+        hashes = {}
+        if bound_home:
+            require(home.is_dir(), 'owned native home missing before hashing')
+            hashes = jit_hashes(home)
+        saved = {'cleanup': 'verified', 'owner': args.owner, 'pid': record['pid'],
+                 'start_ticks': record['start_ticks'], 'port': args.port, 'jit_files': hashes, **observed}
+        if bound_home:
+            saved['home_identity'] = record['home_identity']
+        write_json(pending, saved)
+    if bound_home and os.path.lexists(home):
+        shutil.rmtree(home)
+    pending.replace(receipt)
 
 
 @contextlib.contextmanager
@@ -337,10 +423,15 @@ def supervise(command):
     return exit_code
 
 
+def check_platform(state):
+    root = os.environ.get('CERT_NATIVE_ROOT') or state
+    subprocess.run(['/bin/bash', '-p', Path(__file__).with_name('native_integrity.sh'),
+                    'platform', root, 'refresh'], check=True)
+
+
 def start(args):
-    subprocess.run(['/bin/bash', '-p', Path(__file__).with_name('native_integrity.sh'), 'platform'],
-                   check=True)
     state = args.state_dir
+    check_platform(state)
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(state):
         require(not (state / 'native-ownership.json').exists(), 'refusing to reuse native server ownership')
@@ -351,10 +442,13 @@ def start(args):
         # The child cannot exec the engine before durable ownership and placement.
         # EOF on an interrupted parent makes the child exit without starting it.
         child = None
+        home = None
         try:
             with (state / 'native-server.log').open('xb') as log:
                 venv = Path(provenance['python']).parent.parent if 'python' in provenance else None
-                environment = server_environment(venv, state)
+                home = create_home(state / 'native-state', args.owner)
+                identity = home_identity(home)
+                environment = server_environment(venv, home)
                 if venv:
                     log.write(f"native nvcc: {environment['FLASHINFER_NVCC']}\n".encode())
                     log.flush()
@@ -365,17 +459,32 @@ def start(args):
                     (group / 'cgroup.procs').write_text(str(child.pid))
                 record = {'pid': child.pid, 'start_ticks': proc(child.pid)[3],
                           'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
-                          'port': args.port, 'owner': args.owner, 'cgroup': str(group) if group else None}
+                          'port': args.port, 'owner': args.owner, 'home_identity': identity,
+                          'cgroup': str(group) if group else None}
                 write_json(state / 'native-ownership.json', record)
                 child.stdin.write(b'1')
                 child.stdin.close()
         except BaseException as primary:
+            if (state / 'native-ownership.json').exists():
+                try:
+                    if child.stdin and not child.stdin.closed:
+                        child.stdin.close()
+                    cleanup(args)
+                except Exception as exc:
+                    primary.add_note(f'native cleanup after launch failure: {exc}')
+                raise
             if child:
                 try:
                     child.kill()
                     child.wait(timeout=5)
                 except Exception as exc:
                     primary.add_note(f'native supervisor cleanup failed: {exc}')
+            if home is not None and (child is None or child.poll() is not None):
+                try:
+                    require(home_identity(home) == identity, 'native home identity changed')
+                    shutil.rmtree(home)
+                except Exception as exc:
+                    primary.add_note(f'native home cleanup failed: {exc}')
             if group:
                 try:
                     group.rmdir()
@@ -439,7 +548,13 @@ def main():
         elif args.operation == 'verify':
             require(not processes(record) and not listen_inodes(args.port), 'native cleanup verification failed')
             receipt = args.state_dir / 'native-cleanup.json'
-            require(receipt.is_file(), 'missing native cleanup receipt')
+            require(os.path.lexists(receipt), 'missing native cleanup receipt')
+            check_cleanup_receipt(receipt, record)
+            if 'home_identity' in record:
+                root = args.state_dir / 'native-state'
+                require(root.resolve(strict=True) == root, 'redirected native home root')
+                require(not os.path.lexists(root / ('home-' + args.owner)),
+                        'native home remains after cleanup')
         elif args.operation == 'status':
             require(owns_listener(record), 'native server is not listening')
         else:

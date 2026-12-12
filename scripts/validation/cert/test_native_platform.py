@@ -7,6 +7,7 @@ import errno
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -18,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 
 
 class NativePlatformTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('/usr/bin/cc'), 'native pidfd probe requires /usr/bin/cc')
     def test_host_pidfd_probe(self):
         subprocess.run(['/bin/bash', '-p', HERE / 'native_integrity.sh', 'platform'], check=True)
 
@@ -33,6 +35,7 @@ class NativePlatformTests(unittest.TestCase):
             self.assertIn('glibc 2.36 or newer', result.stderr)
             self.assertIn('2.35', result.stderr)
 
+    @unittest.skipUnless(shutil.which('/usr/bin/cc'), 'native pidfd probe requires /usr/bin/cc')
     @unittest.skipUnless(ctypes.util.find_library('seccomp'), 'requires Linux seccomp test support')
     def test_kernel_policy_denial_stops_bootstrap(self):
         # Apply the policy only to the child. Exercise each real libc call
@@ -63,6 +66,98 @@ class NativePlatformTests(unittest.TestCase):
                 self.assertIn(name + ':', result.stderr)
                 self.assertIn('native mode requires working pidfd', result.stderr)
                 self.assertFalse(state.exists())
+
+    def test_concurrent_bootstrap_publishes_one_state_bound_receipt(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from test_native_server import fake_runtime, stage_controller
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            helper, _ = fake_runtime(root)
+            state = root / 'native-state'
+            stage_controller(helper, state)
+            compiler, calls = self.install_counted_probe(helper)
+            command = ['/bin/bash', '-p', helper / 'native_python.sh', '-c', 'pass']
+
+            def run(where):
+                return subprocess.run(command, env={'CERT_NATIVE_ROOT': str(where)}, capture_output=True, text=True)
+
+            with ThreadPoolExecutor(4) as pool:
+                for result in pool.map(run, [state] * 4):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls.read_text().splitlines(), ['probe'])
+            receipt = state / 'platform-probe.receipt'
+            self.assertIn('pidfd_send_signal=ok', receipt.read_text())
+            compiler.unlink()
+            self.assertEqual(run(state).returncode, 0)
+            other = root / 'other-state'
+            stage_controller(helper, other)
+            shutil.copy(receipt, other / receipt.name)
+            rejected = run(other)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn('compiler', rejected.stderr)
+
+    @staticmethod
+    def install_counted_probe(helper):
+        # Control compiler availability without requiring cc on the test host.
+        compiler = helper / 'probe-cc'
+        calls = helper / 'probe-calls'
+        compiler.write_text('#!/bin/sh\ncat >/dev/null\necho probe >> "' + str(calls) + '"\n'
+                            'printf "#!/bin/sh\\nexit 0\\n" > "$5"\nchmod 700 "$5"\n')
+        compiler.chmod(0o700)
+        (helper / 'native_integrity.sh').write_text((HERE / 'native_integrity.sh').read_text()
+                                                    .replace('/usr/bin/cc', str(compiler)))
+        return compiler, calls
+
+    def test_standalone_and_lane_control_never_compile(self):
+        from test_native_server import fake_runtime, stage_controller, REVISION, OWNER
+        import json
+        import socket
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            helper, config = fake_runtime(root)
+            config_path = root / 'config.json'
+            config_path.write_text(json.dumps(config))
+            for operation in ('stop', 'kill'):
+                with self.subTest(operation=operation), socket.socket() as listener:
+                    listener.bind(('127.0.0.1', 0))
+                    port = listener.getsockname()[1]
+                    listener.close()
+                    state = root / operation
+                    stage_controller(helper, state)
+                    compiler, calls = self.install_counted_probe(helper)
+                    def call(action, *options):
+                        return subprocess.run(['/bin/bash', '-p', helper / 'native_python.sh',
+                                               helper / 'native_server.py', action, '--state-dir', state,
+                                               '--port', str(port), '--owner', OWNER, *options],
+                                              capture_output=True, text=True, timeout=30)
+
+                    started = call('start', '--config', config_path, '--model', 'model', '--revision', REVISION,
+                                   '--timeout', '10')
+                    self.assertEqual(started.returncode, 0, started.stderr)
+                    try:
+                        compiler.unlink()
+                        # This also covers a controller bootstrapped by the previous release.
+                        (state / 'platform-probe.receipt').unlink(missing_ok=True)
+                        for action in ('status', 'status', 'logs'):
+                            result = call(action)
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                    finally:
+                        result = call(operation)
+                        if result.returncode:
+                            # The regression must not leak the fixture it detects.
+                            subprocess.run([sys.executable, helper / 'native_server.py', 'kill', '--state-dir',
+                                            state, '--port', str(port), '--owner', OWNER], check=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(call('verify').returncode, 0)
+
+                    # A lane with no generation should reach the lane's own finish diagnostic.
+                    result = subprocess.run(['/bin/bash', '-p', helper / 'native_python.sh',
+                                             helper / 'native_lane.py', 'finish'],
+                                            env={'CERT_NATIVE_ROOT': str(state)}, capture_output=True, text=True)
+                    self.assertIn('no ownership evidence', result.stderr)
+                    self.assertTrue(calls.is_file())
 
     def test_bootstrap_and_builder_stop_before_install(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -65,6 +65,13 @@ def fake_runtime(root):
     source = Path(server.__file__).parent
     for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'native_integrity.sh', 'manifest_tool.py'):
         shutil.copy2(source / filename, helper / filename)
+    # These fixtures exercise lifecycle and integrity checks. Provide the
+    # successful probe executable without requiring a host C compiler.
+    compiler = helper / 'fixture-cc'
+    compiler.write_text('#!/bin/sh\ncat >/dev/null\ncp /bin/true "$5"\n')
+    compiler.chmod(0o700)
+    integrity = helper / 'native_integrity.sh'
+    integrity.write_text(integrity.read_text().replace('/usr/bin/cc', str(compiler)))
     shutil.copy2(source / 'native_binding.py', helper / 'native_binding.py')
     (helper / 'locks').mkdir()
     shutil.copy2(source / 'locks/native-tools-linux-x86_64.sha256', helper / 'locks')
@@ -157,6 +164,13 @@ class NativeTests(unittest.TestCase):
                 self.assertIn(f'native nvcc: {toolkit}/bin/nvcc', (state / 'native-server.log').read_text())
                 invoke('status')
                 record = json.loads((state / 'native-ownership.json').read_text())
+                environment = Path(f"/proc/{record['pid']}/environ").read_bytes().split(b'\0')
+                home = Path(os.fsdecode(next(entry[5:] for entry in environment if entry.startswith(b'HOME='))))
+                self.assertEqual(home.parent, state / 'native-state')
+                kernel = home / '.cache/triton/kernel.cubin'
+                kernel.parent.mkdir(parents=True)
+                kernel.write_bytes(b'compiled fixture')
+                (kernel.parent / 'outside').symlink_to(config)
                 owned = server.processes(record)
                 self.assertGreaterEqual(len(owned), 3)
                 births = {pid: server.proc(pid)[3] for pid in owned}
@@ -166,6 +180,14 @@ class NativeTests(unittest.TestCase):
                 if (state / 'native-ownership.json').exists():
                     invoke('stop')
             invoke('verify')
+            self.assertFalse(home.exists())
+            cleanup_file = state / 'native-cleanup.json'
+            original = cleanup_file.read_bytes()
+            hashes = json.loads(original)['jit_files']
+            self.assertEqual(hashes, {'.cache/triton/kernel.cubin': hashlib.sha256(b'compiled fixture').hexdigest()})
+            self.assertTrue(config.is_file())
+            invoke('stop')
+            self.assertEqual(cleanup_file.read_bytes(), original)
             # Check the original workers directly even on kernels without pidfds.
             for pid, ticks in births.items():
                 current = server.proc(pid)
@@ -317,8 +339,8 @@ class NativeTests(unittest.TestCase):
             cache_vars = ('HOME', 'XDG_CACHE_HOME', 'TRITON_CACHE_DIR', 'TORCHINDUCTOR_CACHE_DIR',
                           'VLLM_CACHE_ROOT', 'VLLM_CONFIG_ROOT', 'VLLM_ASSETS_CACHE')
             with patch.dict(os.environ, dict.fromkeys((*cache_vars, 'CUDA_HOME', 'FLASHINFER_NVCC'), '/host')):
-                env = server.server_environment(venv, state)
-                second = server.server_environment(venv, state)
+                env = server.server_environment(venv, server.create_home(state, "a" * 32))
+                second = server.server_environment(venv, server.create_home(state, "b" * 32))
             self.assertEqual(shutil.which('nvcc', path=env['PATH']), str(compiler))
             self.assertEqual(env['FLASHINFER_NVCC'], str(compiler))
             self.assertEqual(env['CUDA_HOME'], str(toolkit))
@@ -329,7 +351,7 @@ class NativeTests(unittest.TestCase):
             self.assertTrue(Path(env['HOME']).is_dir())
             compiler.unlink()
             with self.assertRaises((ValueError, FileNotFoundError)):
-                server.server_environment(venv, state)
+                server.server_environment(venv, server.create_home(state, "c" * 32))
 
     def test_ambient_engine_environment_is_not_inherited(self):
         unsafe = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "VLLM_PLUGINS")

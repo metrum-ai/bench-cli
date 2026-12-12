@@ -29,7 +29,14 @@ cert_native_python() (
   export PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8
   local controller="$state/.controller" pin="${BASH_SOURCE[0]%/*}/locks/cpython-3.12.12-linux-x86_64.sha256"
   local integrity="${BASH_SOURCE[0]%/*}/native_integrity.sh"
-  /bin/bash -p "$integrity" platform || return 1
+  local script=${1:-} control_only=false
+  case "${script##*/}" in
+    native_lane.py|native_server.py)
+      case ${2:-} in stop|kill|finish|status|logs|verify) control_only=true ;; esac ;;
+  esac
+  if [[ $control_only == false ]]; then
+    /bin/bash -p "$integrity" platform "$state" || return 1
+  fi
   local digest relative extra binary
   local -a records
   mapfile -t records < <(grep -vE '^(#|$)' "$pin")
@@ -38,11 +45,16 @@ cert_native_python() (
   [[ $digest =~ ^[0-9a-f]{64}$ && $relative == cpython-3.12.12-linux-x86_64-gnu/bin/python3.12 && -z $extra ]] || {
     echo 'invalid managed controller interpreter pin' >&2; return 1; }
   umask 077
-  mkdir -p -- "$controller" || return 1
   binary="$controller/python/$relative"
+  if [[ $control_only == true && ! -e $binary ]]; then
+    echo 'native control requires the existing managed controller interpreter' >&2
+    return 1
+  fi
+  mkdir -p -- "$controller" || return 1
   (
     flock -x 9 || exit 1
     if [[ ! -e $binary ]]; then
+      [[ $control_only == false ]] || exit 1
       mkdir -p -- "$controller/home" || exit 1
       local uv
       uv=$(type -P uv) || { echo 'pinned uv required' >&2; exit 1; }

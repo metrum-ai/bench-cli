@@ -86,9 +86,10 @@ class ReferenceChecksTests(unittest.TestCase):
             evidence.mkdir()
             (evidence / "primary-0001-native-provenance.json").write_text(json.dumps(receipt))
             args = SimpleNamespace(out=root)
+            home = native_server.create_home(engine, "a" * 32)
             with (patch.dict(os.environ, VLLM_PLUGINS="unreviewed", LD_BIND_NOW="1"),
                   patch.object(native_server, "__file__", str(helper / "native_server.py"))):
-                command, env = comp_reference_runner.native_reference(args, {"native": config})
+                command, env = comp_reference_runner.native_reference(args, {"native": config}, home)
             value = subprocess.check_output([*command, "bench", "serve"], env=env, text=True)
             self.assertEqual(json.loads(value), [1, 0, None, None, ["bench", "serve"]])
 
@@ -97,7 +98,7 @@ class ReferenceChecksTests(unittest.TestCase):
                     (evidence / "primary-0001-native-provenance.json").write_text(json.dumps({**receipt, key: "other"}))
                     with (patch.object(native_server, "__file__", str(helper / "native_server.py")),
                           self.assertRaisesRegex(ValueError, "differs from the serving environment")):
-                        comp_reference_runner.native_reference(args, {"native": config})
+                        comp_reference_runner.native_reference(args, {"native": config}, home)
 
     def test_catalog_keeps_reference_clocks_distinct(self):
         catalog = Path(__file__).resolve().parents[3] / 'docs' / 'RELEASE_CERTIFICATION_CATALOG.csv'

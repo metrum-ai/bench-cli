@@ -74,7 +74,9 @@ Native mode requires glibc 2.36 or newer and a kernel and container policy
 that permit libc's `pidfd_open` and `pidfd_send_signal`. Use Ubuntu 24.04
 for native serving, or Docker mode on Ubuntu 22.04 (glibc 2.35).
 Before installing the native environment, the harness compiles and runs a
-small process-handle probe. Provide a C compiler at `/usr/bin/cc` and libc
+small process-handle probe and records admission in the private state directory.
+Status polling and teardown of an existing server can run after the compiler is removed.
+Provide a C compiler at `/usr/bin/cc` and libc
 development headers, the pinned uv 0.13.10 executable on the system path,
 Bash, GNU tar, Perl, flock, sha256sum, the GPU driver, disk space for the wheels
 and model, and access to PyPI and the managed CPython download. Native
@@ -82,11 +84,17 @@ certification lanes also use jq. Setup installs managed CPython in private state
 It installs binary distributions with `--require-hashes` and checks the
 installed package inventory against the lock before starting the server.
 The controller authenticates the uv executable before use, verifies the managed
-interpreter tree, and rejects changed or unowned files in site-packages.
+interpreter tree, verifies wheel-owned files, and checks the executables on
+the venv’s search path.
 The launch environment restricts exported variables, selects the venv for
 workers, and requires `/etc/ld.so.preload` to be absent. Each native server
 generation gets a fresh home and private FlashInfer, Triton, TorchInductor,
-and vLLM caches. The launcher sets `CUDA_HOME` to the wheel-installed
+and vLLM caches under private native state. Once workers and the listener
+have stopped, cleanup records SHA-256 hashes of regular JIT cache files in
+`native-cleanup.json` and removes the owned home. Comparison clients retain
+their hashes in `comp-candidate-jit.json` and `comp-reference-jit.json`.
+Older ownership records do not identify a private home, so directories
+left by those runs require operator cleanup. The launcher sets `CUDA_HOME` to the wheel-installed
 toolkit in the venv, selects its `nvcc` for FlashInfer, and records the
 resolved compiler path in `native-server.log`. A configured Hugging Face
 hub cache can still supply pinned model weights for offline runs.

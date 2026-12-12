@@ -105,7 +105,8 @@ class CleanupPortabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             args = argparse.Namespace(state_dir=Path(directory), owner='b' * 32, port=8080,
                                       timeout=0, modality='exporter')
-            with (patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
+            with (patch.object(server, 'check_platform'),
+                  patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
                   patch.object(server, 'allocate_cgroup', return_value=None),
                   patch.object(server, 'listen_inodes', return_value=set()),
                   patch.object(server, 'cleanup', side_effect=AttributeError('missing cleanup symbol'))):
@@ -121,7 +122,8 @@ class CleanupPortabilityTests(unittest.TestCase):
             (group / 'worker').touch()
             args = argparse.Namespace(state_dir=root / 'server', owner='b' * 32, port=8080,
                                       timeout=0, modality='exporter')
-            with (patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
+            with (patch.object(server, 'check_platform'),
+                  patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
                   patch.object(server, 'allocate_cgroup', return_value=group),
                   patch.object(server, 'listen_inodes', return_value=set()),
                   patch.object(server, 'server_environment', side_effect=ValueError('launch failure'))):
