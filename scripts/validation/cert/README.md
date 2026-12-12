@@ -415,7 +415,7 @@ wheel install, add a nonempty `wheels` list under `native` with one absolute
 before freeze. Preserve the wheel bytes until the run is final. For a container without
 a runtime inspection endpoint, use a pinned `native.oci_reference` object
 containing the absolute reference `path` and its SHA-256. Generate the
-reference before renting or launching the host. The checked-in
+reference before provisioning or launching the host. The checked-in
 [native vLLM 0.30.0 reference](references/vllm-0.30.0-linux-amd64.json)
 inventories the example digest on Linux amd64. Its two executable `.pth` files
 and Debian `sitecustomize.py` have pinned paths and content hashes. Each

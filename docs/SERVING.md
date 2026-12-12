@@ -106,7 +106,7 @@ the execution host (read-only) and on the comparison host. Each
 `<case-id>.json` contains `case`, `allocation_id`, `observed_image` from
 the authenticated instance response, and `freeze_sha256` computed from the
 original case manifest before launch. On the controller, pipe the authenticated instance JSON into
-`python3 scripts/validation/cert/native_controller.py --case BC-PERF-001 --freeze "$FREEZE" --allocation-field id --image-field image_uuid --directory "$CERT_NATIVE_CONTROLLER_RECEIPTS"`.
+`python3 scripts/validation/cert/native_controller.py --case BC-PERF-001 --freeze "$FREEZE" --allocation-field "$ALLOCATION_FIELD" --image-field "$IMAGE_FIELD" --directory "$CERT_NATIVE_CONTROLLER_RECEIPTS"`.
 Select the observed allocation and immutable image fields used by your instance API.
 Only the four receipt fields are retained.
 The comparison host must use its independent controller copy. The case

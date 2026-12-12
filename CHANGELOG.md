@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Certification now includes `scripts/validation/perf/runner.sh` in the frozen inputs for every lane. Docker freeze hashes will change the next time a manifest is generated.
+
 - Add native certification serving with OCI verification of the Python package tree, vLLM plugin inventory and per-distribution engine and PyTorch file hashes, runtime image verification or offline wheel verification,
   per-server identity and cleanup receipts, and support in `cargo xtask serve`.
 
