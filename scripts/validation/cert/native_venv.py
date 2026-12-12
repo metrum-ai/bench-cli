@@ -19,6 +19,11 @@ PYTHON_VERSION = '3.12.12'
 INDEX = 'https://pypi.org/simple'
 NAME = r'[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?'
 HASH = r'[0-9a-f]{64}'
+# uv 0.13.10 creates these data files for interactive shell activation.
+UV_ACTIVATION_FILES = {
+    'activate', 'activate.bat', 'activate.csh', 'activate.fish', 'activate.nu',
+    'activate.ps1', 'activate.xsh', 'activate_this.py', 'deactivate.bat', 'pydoc.bat',
+}
 
 
 def normalized(name):
@@ -228,6 +233,22 @@ def verify_records(venv, site):
             path = Path(base) / name
             if path not in owned:
                 raise ValueError(f'unowned site-packages file: {path.relative_to(site)}')
+    # Every command on the venv PATH must come from a checked wheel RECORD
+    # or resolve to the same managed interpreter authenticated by _venv_python.
+    bin_dir = venv / 'bin'
+    if bin_dir.resolve() != bin_dir:
+        raise ValueError('foreign venv/bin directory')
+    managed = venv.parent / 'python' / f'cpython-{PYTHON_VERSION}-linux-x86_64-gnu/bin/python3.12'
+    aliases = {bin_dir / name for name in ('python', 'python3', 'python3.12')}
+    for path in aliases:
+        if not path.is_symlink() or path.resolve() != managed or not managed.is_file():
+            raise ValueError(f'missing or foreign venv/bin interpreter alias: {path.name}')
+    for path in bin_dir.iterdir():
+        if path in aliases or path in owned:
+            continue
+        if (path.name not in UV_ACTIVATION_FILES or path.is_symlink() or not path.is_file()
+                or path.stat().st_mode & 0o111):
+            raise ValueError(f'unowned venv/bin entry: {path.name}')
     return records.hexdigest()
 
 

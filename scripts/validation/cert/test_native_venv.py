@@ -70,6 +70,8 @@ class ManagedVenvTests(unittest.TestCase):
                 if self.foreign:
                     target.write_bytes(base.read_bytes())  # Even matching bytes must come from this installation.
                 (venv / 'bin/python').symlink_to(target)
+                for name in ('python3', 'python3.12'):
+                    (venv / 'bin' / name).symlink_to('python')
                 (venv / 'pyvenv.cfg').write_text(f'home = {base.parent}\ninclude-system-site-packages = false\n')
             elif 'install' in command:
                 self.assertIn('--require-hashes', command)
@@ -77,6 +79,10 @@ class ManagedVenvTests(unittest.TestCase):
                 self.assertEqual(command[command.index('--default-index') + 1], 'https://pypi.org/simple')
                 exe = venv / 'bin/vllm'
                 exe.touch(mode=0o700)
+                info = venv / 'lib/python3.12/site-packages/vllm-1.0.dist-info'
+                info.mkdir(parents=True)
+                (info / 'RECORD').write_text(f'../../../bin/vllm,{runtime.record_hash(exe)},0\n'
+                                             f'{info.name}/RECORD,,\n')
             else:
                 self.assertIn('check', command)
             return subprocess.CompletedProcess(command, 0)
