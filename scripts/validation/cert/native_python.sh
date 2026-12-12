@@ -29,6 +29,7 @@ cert_native_python() (
   export PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8
   local controller="$state/.controller" pin="${BASH_SOURCE[0]%/*}/locks/cpython-3.12.12-linux-x86_64.sha256"
   local integrity="${BASH_SOURCE[0]%/*}/native_integrity.sh"
+  /bin/bash -p "$integrity" platform || return 1
   local digest relative extra binary
   local -a records
   mapfile -t records < <(grep -vE '^(#|$)' "$pin")

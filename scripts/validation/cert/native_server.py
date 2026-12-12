@@ -239,47 +239,25 @@ def allocate_cgroup(owner):
         raise
 
 
-def pidfd_syscall(number, *args):
-    # The native wheel lock targets Linux x86_64. Older glibc exports
-    # syscall() even when it has no named pidfd wrappers.
-    if os.uname().machine != 'x86_64':
-        raise OSError(errno.ENOSYS, 'no raw pidfd ABI configured for this architecture')
-    result = ctypes.CDLL(None, use_errno=True).syscall(number, *args)
-    if result < 0:
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error))
-    return result
-
-
 def signal_owned_worker(pid, sig, record):
-    observed = proc(pid)
-    if observed is None or pid not in processes(record):
-        return None
+    libc = ctypes.CDLL(None, use_errno=True)
     try:
-        open_fd = getattr(os, 'pidfd_open', None)
-        fd = open_fd(pid) if open_fd else pidfd_syscall(434, pid, 0)
-        try:
-            if pid not in processes(record):
-                return None
-            send = getattr(signal, 'pidfd_send_signal', None)
-            if send:
-                send(fd, sig)
-            else:
-                pidfd_syscall(424, fd, sig, None, 0)
-            return 'pidfd'
-        finally:
-            os.close(fd)
-    except OSError as exc:
-        if exc.errno != errno.ENOSYS:
-            raise
-    # Without kernel pidfds the last identity check and kill cannot be
-    # atomic. Report this mode so retained evidence exposes that limitation.
-    if pid in processes(record):
-        current = proc(pid)
-        if current and current[3] == observed[3]:
-            os.kill(pid, sig)
-            return 'pid-start-time'
-    return None
+        open_fd, send = libc.pidfd_open, libc.pidfd_send_signal
+    except AttributeError as exc:
+        raise ValueError('native cleanup requires libc pidfd_open and pidfd_send_signal') from exc
+    fd = open_fd(pid, 0)
+    if fd < 0:
+        error = ctypes.get_errno()
+        raise OSError(error, f'pidfd_open: {os.strerror(error)}')
+    try:
+        if pid not in processes(record):
+            return None
+        if send(fd, sig, None, 0) < 0:
+            error = ctypes.get_errno()
+            raise OSError(error, f'pidfd_send_signal: {os.strerror(error)}')
+        return 'pidfd'
+    finally:
+        os.close(fd)
 
 
 def terminate(record, abrupt=False):
@@ -360,6 +338,8 @@ def supervise(command):
 
 
 def start(args):
+    subprocess.run(['/bin/bash', '-p', Path(__file__).with_name('native_integrity.sh'), 'platform'],
+                   check=True)
     state = args.state_dir
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
     with locked(state):
@@ -389,12 +369,18 @@ def start(args):
                 write_json(state / 'native-ownership.json', record)
                 child.stdin.write(b'1')
                 child.stdin.close()
-        except BaseException:
+        except BaseException as primary:
             if child:
-                child.kill()
-                child.wait()
+                try:
+                    child.kill()
+                    child.wait(timeout=5)
+                except Exception as exc:
+                    primary.add_note(f'native supervisor cleanup failed: {exc}')
             if group:
-                group.rmdir()
+                try:
+                    group.rmdir()
+                except Exception as exc:
+                    primary.add_note(f'native cgroup cleanup failed: {exc}')
             raise
     try:
         deadline = time.monotonic() + args.timeout
@@ -419,8 +405,8 @@ def start(args):
             primary.add_note(f'native cleanup after readiness failure: {exc}')
         try:
             child.wait(timeout=5)
-        except subprocess.TimeoutExpired as exc:
-            primary.add_note(f'native supervisor still running after cleanup: {exc}')
+        except Exception as exc:
+            primary.add_note(f'waiting for native supervisor after cleanup failed: {exc}')
         raise
 
 

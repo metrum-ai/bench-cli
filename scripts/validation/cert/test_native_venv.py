@@ -52,7 +52,9 @@ class ManagedVenvTests(unittest.TestCase):
             item.start()
             self.addCleanup(item.stop)
 
-    def fake_run(self, command, *, env, cwd, check, text, stdout=None):
+    def fake_run(self, command, *, env, text, cwd=None, check=False, stdout=None, capture_output=False):
+        if command[-1] == 'platform':
+            return subprocess.CompletedProcess(command, 0)
         self.assertNotIn('UV_INDEX_URL', env)
         self.assertNotIn('PYTHONPATH', env)
         base = self.directory / 'python' / self.relative

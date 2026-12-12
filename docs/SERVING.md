@@ -61,7 +61,7 @@ LLM prompts come from Hugging Face [`metrum-ai/prompt-library`](https://huggingf
 
 ## Native release certification servers
 
-On Linux, use `cargo xtask serve` with `--mode native` and a frozen
+On Linux x86_64, use `cargo xtask serve` with `--mode native` and a frozen
 `--native-config` file. The file identifies the engine, its package version,
 the managed CPython version, and the committed requirements lock by path and
 SHA-256. Pass the frozen model commit with `--model-revision`. Use
@@ -70,11 +70,15 @@ that contain spaces. Use the same `--native-state-dir`, `--port`, and
 randomly generated 32-character hexadecimal `--cert-owner` for subsequent
 operations.
 
-Provide the pinned uv 0.13.10 executable on the system path, Bash, GNU tar,
-Perl, flock, sha256sum, the GPU
-driver, disk space for the wheels and model, and access to PyPI and the
-managed CPython download. Native certification lanes also use jq. Native
-setup installs managed CPython in private state and creates an isolated venv.
+Native mode requires glibc 2.36 or newer and a kernel and container policy
+that permit libc's `pidfd_open` and `pidfd_send_signal`. Use Ubuntu 24.04
+for native serving, or Docker mode on Ubuntu 22.04 (glibc 2.35).
+Before installing the native environment, the harness compiles and runs a
+small process-handle probe. Provide a C compiler at `/usr/bin/cc` and libc
+development headers, the pinned uv 0.13.10 executable on the system path,
+Bash, GNU tar, Perl, flock, sha256sum, the GPU driver, disk space for the wheels
+and model, and access to PyPI and the managed CPython download. Native
+certification lanes also use jq. Setup installs managed CPython in private state and creates an isolated venv.
 It installs binary distributions with `--require-hashes` and checks the
 installed package inventory against the lock before starting the server.
 The controller authenticates the uv executable before use, verifies the managed
@@ -99,9 +103,8 @@ directory retains the engine identity, process ownership record and server log.
 `stop` terminates owned workers and checks for remaining processes and
 listeners. Workers have 30 seconds to handle SIGTERM before escalation. The
 cleanup receipt lists the signal methods used. A pidfd binds the signal to
-the original process. On kernels that lack pidfds, `pid-start-time` means the
-controller rechecked ownership and process start time immediately before
-signaling the numeric PID. The check and signal are separate kernel operations.
+the original process. The controller rechecks ownership before signaling through
+the handle. If the required pidfd operations fail, cleanup reports the failure.
 The receipt also records the tracking scope. With `session-and-subreaper-only`,
 a detached worker can escape observation if the subreaper dies before it.
 `verify` repeats the process and port checks using the retained cleanup receipt.

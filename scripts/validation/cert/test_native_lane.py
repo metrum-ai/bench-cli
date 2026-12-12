@@ -193,8 +193,7 @@ class NativeLaneTests(unittest.TestCase):
         self.assertEqual(result["output_hashes"][cleanup_path], manifest_tool.sha256_file(self.root / cleanup_path))
         cleanup = json.loads((self.root / cleanup_path).read_text())
         self.assertIn(cleanup["process_tracking"], ("session-and-subreaper-only", "cgroup-and-subreaper"))
-        self.assertTrue(cleanup["signal_methods"])
-        self.assertLessEqual(set(cleanup["signal_methods"]), {"pidfd", "pid-start-time"})
+        self.assertEqual(cleanup["signal_methods"], ["pidfd"])
         (self.evidence / "primary-0001-native-cleanup.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "cleanup evidence changed"):
             result_writer.with_native_receipts(self.root, result)

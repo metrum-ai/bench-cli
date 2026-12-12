@@ -3,7 +3,9 @@
 
 # Native engine locks
 
-The vLLM 0.30.0 lock targets CPython 3.12.12 on Linux x86_64 with glibc 2.35 or newer. It resolves exclusively against the official PyPI index. Every requirement has an exact version and SHA-256 hashes. The installer accepts binary wheels only. The managed Python pin identifies the interpreter ELF from uv's CPython distribution. Both generation and installation were exercised with uv 0.13.10.
+The vLLM 0.30.0 lock targets CPython 3.12.12 on Linux x86_64. The resolver accepts wheels for `manylinux_2_35` and uses the official PyPI index. Every requirement has an exact version and SHA-256 hashes. The installer accepts binary wheels only. The managed Python pin identifies the interpreter ELF from uv's CPython distribution. Both generation and installation were exercised with uv 0.13.10.
+
+Native serving requires glibc 2.36 or newer and working libc `pidfd_open` and `pidfd_send_signal` operations. Before installing the managed environment, startup checks these operations with a C compiler (`cc`) and libc development headers. Use Docker mode on Ubuntu 22.04.
 
 FlashInfer compiles sampling kernels when vLLM warms up. The resolver requests the `nvcc` and `cccl` extras from NVIDIA's CUDA toolkit for the CUDA release used by Torch. The resolver also constrains the JIT linker, `nvidia-nvjitlink`, to the same CUDA major and minor release as the compiler, device libraries and runtime headers. The standalone disassembler, `nvidia-cuda-nvdisasm`, is pinned at 13.5.76: CUTLASS DSL 4.7.1 requires a disassembler in the range `>=13.3,<14`. Its wheel supplies the `nvdisasm` executable independently of the compiler headers and link libraries. The offline lock test checks the disassembler pin separately. When changing CUDA versions, update this requirement and verify that the installed compiler can build the FlashInfer sampling kernels for the target GPU architecture.
 

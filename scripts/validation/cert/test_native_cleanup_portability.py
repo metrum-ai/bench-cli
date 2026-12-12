@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import socket
 import subprocess
 import sys
@@ -42,44 +43,63 @@ def worker_tree(worker):
 
 
 class CleanupPortabilityTests(unittest.TestCase):
-    def test_cleanup_without_glibc_wrappers_and_on_enosys(self):
-        # Match glibc 2.35's API surface and forward the raw ABI to the real
-        # kernel. Independently simulate older kernels at open and send time.
-        kernel = ctypes.CDLL(None, use_errno=True)
-        for unavailable in (None, 434, 424):
-            with self.subTest(unavailable=unavailable):
-                class Libc:
-                    @staticmethod
-                    def syscall(number, *args):
-                        if number == unavailable:
-                            ctypes.set_errno(errno.ENOSYS)
-                            return -1
-                        return kernel.syscall(number, *args)
+    def test_cleanup_uses_named_libc_pidfds_without_python_bindings(self):
+        # The managed CPython lacks both optional os/signal bindings.
+        libc = ctypes.CDLL(None, use_errno=True)
+        class NamedWrappers:
+            pidfd_open = libc.pidfd_open
+            pidfd_send_signal = libc.pidfd_send_signal
 
-                worker = "import os,time; print(os.getpid(),flush=True); time.sleep(30)"
-                with (worker_tree(worker) as (args, pid, leader),
-                      patch.object(server.os, 'pidfd_open', None, create=True),
-                      patch.object(server.signal, 'pidfd_send_signal', None, create=True),
-                      patch.object(server.ctypes, 'CDLL', return_value=Libc())):
+        worker = "import os,time; print(os.getpid(),flush=True); time.sleep(30)"
+        with (worker_tree(worker) as (args, pid, leader),
+              patch.object(server.os, 'pidfd_open', None, create=True),
+              patch.object(server.signal, 'pidfd_send_signal', None, create=True),
+              patch.object(server.ctypes, 'CDLL', return_value=NamedWrappers())):
+            server.cleanup(args)
+            self.assertIsNotNone(leader.poll())
+            self.assertIsNone(server.proc(pid))
+            receipt = json.loads((args.state_dir / 'native-cleanup.json').read_bytes())
+            self.assertEqual(receipt['signal_methods'], ['pidfd'])
+            self.assertEqual(receipt['owned_processes'], [])
+            self.assertFalse(receipt['listening'])
+
+    def test_direct_start_rejects_failed_platform_check_before_state(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            script = root / 'native_server.py'
+            shutil.copyfile(server.__file__, script)
+            (root / 'native_integrity.sh').write_text(
+                '[[ $1 == platform ]] || exit 99\necho "unsupported platform fixture" >&2\nexit 1\n')
+            state = root / 'state'
+            result = subprocess.run([sys.executable, '-I', '-S', script, 'start', '--state-dir', state,
+                                     '--owner', 'b' * 32, '--port', '8000'],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('unsupported platform fixture', result.stderr)
+            self.assertFalse(state.exists())
+
+    def test_unavailable_pidfds_do_not_fall_back_or_attest_cleanup(self):
+        libc = ctypes.CDLL(None, use_errno=True)
+        class NoSend:
+            pidfd_open = libc.pidfd_open
+
+        class KernelEnosys(NoSend):
+            @staticmethod
+            def pidfd_send_signal(fd, sig, info, flags):
+                ctypes.set_errno(errno.ENOSYS)
+                return -1
+
+        for unavailable in (object(), NoSend(), KernelEnosys()):
+            worker = "import os,time; print(os.getpid(),flush=True); time.sleep(30)"
+            with (self.subTest(libc=type(unavailable).__name__),
+                  worker_tree(worker) as (args, pid, leader),
+                  patch.object(server.ctypes, 'CDLL', return_value=unavailable),
+                  patch.object(server.os, 'kill') as numeric_kill):
+                with self.assertRaisesRegex((ValueError, OSError), 'pidfd'):
                     server.cleanup(args)
-                    self.assertIsNotNone(leader.poll())
-                    self.assertIsNone(server.proc(pid))
-                    receipt = json.loads((args.state_dir / 'native-cleanup.json').read_bytes())
-                    self.assertEqual(receipt['signal_methods'], ['pid-start-time' if unavailable else 'pidfd'])
-                    self.assertEqual(receipt['owned_processes'], [])
-                    self.assertFalse(receipt['listening'])
-
-    def test_kernel_fallback_rechecks_start_ticks_before_kill(self):
-        record = {'pid': 1234}
-        observed = ('S', 1234, 1234, 19)
-        replacement = ('S', 1234, 1234, 20)
-        with (patch.object(server.os, 'pidfd_open', create=True,
-                           side_effect=OSError(errno.ENOSYS, 'no pidfd')),
-              patch.object(server, 'processes', return_value={5678}),
-              patch.object(server, 'proc', side_effect=[observed, replacement]),
-              patch.object(server.os, 'kill') as kill):
-            server.signal_owned_worker(5678, signal.SIGTERM, record)
-            kill.assert_not_called()
+                numeric_kill.assert_not_called()
+                self.assertIsNotNone(server.proc(pid))
+                self.assertFalse((args.state_dir / 'native-cleanup.json').exists())
 
     def test_readiness_error_survives_cleanup_failure(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -88,10 +108,26 @@ class CleanupPortabilityTests(unittest.TestCase):
             with (patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
                   patch.object(server, 'allocate_cgroup', return_value=None),
                   patch.object(server, 'listen_inodes', return_value=set()),
-                  patch.object(server, 'cleanup', side_effect=OSError('cleanup failure'))):
+                  patch.object(server, 'cleanup', side_effect=AttributeError('missing cleanup symbol'))):
                 with self.assertRaisesRegex(TimeoutError, 'native server readiness timeout') as caught:
                     server.start(args)
-                self.assertIn('cleanup failure', ' '.join(caught.exception.__notes__))
+                self.assertIn('missing cleanup symbol', ' '.join(caught.exception.__notes__))
+
+    def test_launch_error_survives_cgroup_cleanup_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            group = root / 'group'
+            group.mkdir()
+            (group / 'worker').touch()
+            args = argparse.Namespace(state_dir=root / 'server', owner='b' * 32, port=8080,
+                                      timeout=0, modality='exporter')
+            with (patch.object(server, 'server_command', return_value=(['/bin/true'], {})),
+                  patch.object(server, 'allocate_cgroup', return_value=group),
+                  patch.object(server, 'listen_inodes', return_value=set()),
+                  patch.object(server, 'server_environment', side_effect=ValueError('launch failure'))):
+                with self.assertRaisesRegex(ValueError, 'launch failure') as caught:
+                    server.start(args)
+                self.assertIn('native cgroup cleanup failed', ' '.join(caught.exception.__notes__))
 
     def test_graceful_shutdown_and_tracking_scope_in_receipt(self):
         worker = """import os, signal, time

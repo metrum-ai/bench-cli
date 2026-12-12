@@ -305,6 +305,10 @@ def inspect(directory, config):
 
 def build(directory, config):
     """Create a fresh installation and publish independently measured provenance."""
+    probe = subprocess.run(['/bin/bash', '-p', str(Path(__file__).with_name('native_integrity.sh')), 'platform'],
+                           env={'PATH': '/usr/bin:/bin'}, capture_output=True, text=True)
+    if probe.returncode:
+        raise ValueError(probe.stderr.strip() or 'native platform preflight failed')
     directory = _runtime_path(directory, config)
     uv = shutil.which('uv')
     if uv is None:
