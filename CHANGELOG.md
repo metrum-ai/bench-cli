@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Retire downstream wrapper certification (BC-INTEG-001). Schema migration certification covers the versioned CLI output, golden fields and in-repo consumer fixture.
+
 - Certification now includes `scripts/validation/perf/runner.sh` in the frozen inputs for every lane. Docker freeze hashes will change the next time a manifest is generated.
 
 - Add native certification serving with managed CPython, a fresh virtual environment, and a committed hash lock for engine wheels and dependencies. Each server generation verifies the interpreter tree and installed wheel files, uses a private JIT cache and locked CUDA compiler, and records its engine identity, process ownership and cleanup method. Native serving is available through the certification lanes and `cargo xtask serve` on Linux x86_64 with glibc 2.36 or newer and working libc pidfd operations. Startup checks these capabilities before installing the environment. Docker mode remains available on Ubuntu 22.04.

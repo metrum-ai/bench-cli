@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG = ROOT / "docs/RELEASE_CERTIFICATION_CATALOG.csv"
-LANES = ("P1", "P2", "L1", "L2", "L3", "L4", "R", "D", "V", "W", "G1", "G2", "G3", "G4", "G5", "G6", "G7")
+LANES = ("P1", "P2", "L1", "L2", "L3", "L4", "R", "D", "V", "G1", "G2", "G3", "G4", "G5", "G6", "G7")
 
 
 def cases(lane):

@@ -66,8 +66,9 @@ Pre-tag certification requires all selected PR, RC and RC-GPU cases to
 pass or have prospectively approved N/A, including resource cleanup. Unselected
 cases are NOT-SELECTED, never PASS or N/A. POST
 cases run only after release publication; a POST failure is an incident, not
-a pre-tag pass. The separate wrapper integration case needs wrapper owner
-signoff. See [RELEASING.md](RELEASING.md) for the release workflow and gate
+a pre-tag pass. BC-SCHEMA-002 checks the CLI schema version, golden fields and provenance,
+and the in-repo consumer fixture in `tests/schema_migration.rs`. Retired case IDs
+are reserved and excluded from selection and results. See [RELEASING.md](RELEASING.md) for the release workflow and gate
 responsibilities.
 
 ## Generated-input structural and runtime binding
@@ -109,7 +110,7 @@ for freezer/launcher details and evidence layout.
 The catalog marks every active case `core` or `extended`. Core includes the A/B
 performance gates, live modality smokes, R reasoning lane, field-reported
 reasoning usefulness, counter comparison, packaging, release and post-release checks,
-cleanup and wrapper integration. Every core case is selected. Extended cases
+and cleanup. Every core case is selected. Extended cases
 are sampled deterministically within each Area: default 30%, rounded up with
 at least one per Area. The default seed is the candidate SHA. Changed paths
 force all extended cases in affected Areas. Docs changes force REL, PACK, POST

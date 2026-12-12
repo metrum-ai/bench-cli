@@ -37,7 +37,7 @@ def main():
         fixture_command = ["cargo", "test", "--locked", "--offline", "--test", "schema_history", "--test", "schema_migration"]
         (evidence / (prefix + "fixture-command.json")).write_text(json.dumps(fixture_command, indent=2) + "\n", encoding="utf-8")
         if l1_runner.call(fixture_command, fixture_out, fixture_err, 1800) != 0:
-            raise ValueError("frozen old-reader/wrapper migration tests failed")
+            raise ValueError("frozen CLI schema migration tests failed")
         llm_ndjson = evidence / (prefix + "llm-telemetry.jsonl")
         llm_data, llm_trace, code, _files = r_runner.run_cell(args, prefix + "llm", args.candidate, 16, 4096, True,
                                                                ["--ndjson", str(llm_ndjson)])
