@@ -132,6 +132,14 @@ def enrich(root, record):
             if os.environ.get("CERT_CASE_ID") != record["ID"]:
                 raise ValueError("runner wrote a case outside the selected launcher")
             nested_pins(manifest, "execution")
+            if "sut_generator" in manifest and (record["result"] == "PASS" or os.environ.get("CERT_SUT")):
+                import shutil
+                path = root / "evidence" / "sut.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(os.environ["CERT_SUT"], path)
+                capture("sut", path, os.environ["CERT_SUT_SHA256"])
+                record = {**record, "evidence_paths": [*record["evidence_paths"], "evidence/sut.json"]}
+                output["evidence/sut.json"] = inputs["sut"]
             try:
                 import generated_inputs
                 generated_inputs.reject_orphan_runtime(manifest)

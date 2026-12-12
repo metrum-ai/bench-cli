@@ -56,6 +56,12 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
     if not isinstance(lanes, dict) or not isinstance(lanes.get(lane), dict):
         raise ValueError("lane server configuration missing")
     config = lanes[lane]
+    if "sut" in config:
+        raise ValueError("operator-written SUT files are unsupported; use sut_overlay")
+    if "sut_overlay" in config:
+        overlay = config["sut_overlay"]
+        if not isinstance(overlay, dict) or sha256_file(overlay["path"]) != overlay.get("sha256"):
+            raise ValueError("SUT overlay hash mismatch")
     if not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"]):
         raise ValueError("server image must be pinned by sha256 digest")
     if not isinstance(config.get("model"), str) or not MODEL.fullmatch(config["model"]):
@@ -204,18 +210,14 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
         }[lane]
         if config["model"] != expected_model or "default" not in prompt_sets:
             raise ValueError(f"{lane} requires its fixed sub-10B model and default input")
-        for key in ("modality_binary", "sut"):
-            item = config.get(key)
-            if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not SHA.fullmatch(str(item.get("sha256", ""))):
-                raise ValueError(f"{lane} requires a pinned {key}")
-            path = Path(item["path"]).resolve()
-            if not path.is_file() or sha256_file(path) != item["sha256"]:
-                raise ValueError(f"{lane} {key} hash mismatch")
-            if key == "modality_binary" and (path != Path(candidate).resolve().parent / f"metrum-ai-bench-cli-{modality}" or not os.access(path, os.X_OK)):
-                raise ValueError(f"{lane} binary must be executable beside the candidate")
-        sut = json.loads(Path(config["sut"]["path"]).read_text(encoding="utf-8"))
-        if sut.get("model", {}).get("id") != config["model"] or sut.get("model", {}).get("revision") != config["revision"]:
-            raise ValueError(f"{lane} SUT model and revision must match")
+        item = config.get("modality_binary")
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not SHA.fullmatch(str(item.get("sha256", ""))):
+            raise ValueError(f"{lane} requires a pinned modality_binary")
+        path = Path(item["path"]).resolve()
+        if not path.is_file() or sha256_file(path) != item["sha256"]:
+            raise ValueError(f"{lane} modality_binary hash mismatch")
+        if path != Path(candidate).resolve().parent / f"metrum-ai-bench-cli-{modality}" or not os.access(path, os.X_OK):
+            raise ValueError(f"{lane} binary must be executable beside the candidate")
         fixtures = {
             "L2": ("test-data/vlm/prompts.jsonl", "test-data/vlm/shapes-512.png"),
             "L3": ("test-data/asr/input.jsonl", "test-data/asr/truth.jsonl", "test-data/asr/1089-134686-0030.wav",
@@ -272,16 +274,6 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
             raise ValueError("prompt helper must be executable beside the candidate")
         if sha256_file(helper_path) != helper["sha256"]:
             raise ValueError("prompt helper hash mismatch")
-        sut = config.get("sut")
-        if not isinstance(sut, dict) or not isinstance(sut.get("path"), str) or not SHA.fullmatch(str(sut.get("sha256", ""))):
-            raise ValueError("L1 requires a pinned SUT file")
-        if sha256_file(sut["path"]) != sut["sha256"]:
-            raise ValueError("SUT file hash mismatch")
-        sut_data = json.loads(Path(sut["path"]).read_text(encoding="utf-8"))
-        if not isinstance(sut_data, dict) or not isinstance(sut_data.get("model"), dict):
-            raise ValueError("SUT model metadata missing")
-        if sut_data["model"].get("id") != config["model"] or sut_data["model"].get("revision") != config["revision"]:
-            raise ValueError("SUT model or revision does not match the server")
         for key in ("owner", "evidence_link"):
             if not isinstance(config.get(key), str) or not config[key].strip():
                 raise ValueError(f"L1 requires {key}")
@@ -294,7 +286,7 @@ def main():
     parser.add_argument("--lane", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--field", choices=["image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "sut_path", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
+    parser.add_argument("--field", choices=["image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
     args = parser.parse_args()
     try:
         data, config = load_manifest(args.manifest, args.lane, args.candidate, args.baseline,
@@ -305,8 +297,6 @@ def main():
             value = config["prompt_sets"]["default"]["path"]
         elif args.field in ("prompt_W1", "prompt_W2"):
             value = config["prompt_sets"][args.field.removeprefix("prompt_")]["path"]
-        elif args.field == "sut_path":
-            value = config["sut"]["path"]
         elif args.field == "strategic_path":
             value = config["strategic_binary"]["path"]
         elif args.field == "all_smi_binary_path":

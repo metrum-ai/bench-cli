@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Live certification lanes now generate a SUT on the serving host and validate it with both frozen releases before measurement.
+
 ## [1.8.3]
 
 ### Security

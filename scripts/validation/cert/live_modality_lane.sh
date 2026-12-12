@@ -15,7 +15,7 @@ cert_parse "$LANE" "$@"
 CERT_PROMPT="$(cert_manifest prompt_default)"
 CERT_OWNER="$(cert_manifest owner)"
 CERT_EVIDENCE_LINK="$(cert_manifest evidence_link)"
-CERT_SUT="$(cert_manifest sut_path)"
+: "${CERT_SUT:?launch this lane through the frozen case launcher}"
 ROOT="$(cd "$CERT_DIR/../../.." && pwd)"
 [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$CERT_SHA" ]] || { echo 'xtask checkout does not match candidate commit' >&2; exit 1; }
 if ! git -C "$ROOT" diff --quiet || ! git -C "$ROOT" diff --cached --quiet; then

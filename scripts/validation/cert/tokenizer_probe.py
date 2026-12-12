@@ -25,7 +25,12 @@ def check_rows(data):
 
 
 def probe(binary, tokenizer):
-    binary, tokenizer = Path(binary).resolve(), Path(tokenizer).resolve()
+    check_rows(fixture_run(binary, ['--tokenizer', str(Path(tokenizer).resolve())]))
+
+
+def fixture_run(binary, extra_args):
+    """Run one unmeasured request against the local CPU fixture."""
+    binary = Path(binary).resolve()
     body = (b'data: {"choices":[{"index":0,"delta":{"content":"Hello tokenizer."}}]}\n\n'
             b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
             b'data: [DONE]\n\n')
@@ -52,14 +57,14 @@ def probe(binary, tokenizer):
                        f'http://localhost:{server.server_port}/v1/chat/completions', '--api-key', 'offline-dummy',
                        '--num-requests', '1', '--concurrency', '1', '--prompts', str(prompt), '--mode', 'chat',
                        '--streaming', '--model', 'offline-fixture', '--data-log', str(data), '--max-tokens', '8',
-                       '--warmup-requests', '0', '--request-timeout', '10', '--tokenizer', str(tokenizer)]
+                       '--warmup-requests', '0', '--request-timeout', '10', *extra_args]
             # No inherited API credentials, exporter settings, proxy or Hub cache.
             environment = {'PATH': os.environ.get('PATH', ''), 'HOME': str(root),
                            'NO_PROXY': '*', 'no_proxy': '*', 'TOKENIZERS_PARALLELISM': 'false'}
             result = subprocess.run(command, capture_output=True, text=True, timeout=30, cwd=root, env=environment)
             if result.returncode != 0 or not data.is_file():
-                raise ValueError(f'offline tokenizer probe failed (exit {result.returncode}): {result.stderr[-1000:]}')
-            check_rows(data.read_text())
+                raise ValueError(f'offline CLI probe failed (exit {result.returncode}): {result.stderr[-1000:]}')
+            return data.read_text()
     finally:
         server.shutdown()
         server.server_close()

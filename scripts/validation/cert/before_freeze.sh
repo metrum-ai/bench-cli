@@ -16,6 +16,7 @@ cd "$ROOT"
 # that contract. Build every required CLI fixture before running the audit.
 unset CARGO_TARGET_DIR
 cargo build --locked --bins
+python3 scripts/validation/cert/sut_rehearsal.py target/debug/metrum-ai-bench-cli target/debug/metrum-ai-bench-cli-llm target/debug/metrum-ai-bench-cli-llm
 cargo xtask check-headers
 cargo xtask check-docs
 cargo xtask render-cli-help --check

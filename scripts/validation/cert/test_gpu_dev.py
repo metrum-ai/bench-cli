@@ -52,7 +52,7 @@ class ManifestTests(unittest.TestCase):
                          "lanes": {"L1": {"image": "example/image@sha256:" + "b" * 64,
                                            "model": "Qwen/Qwen3-8B", "revision": "c" * 40,
                                            "port": 8001, "server_flags": ["--max-model-len", "4096"],
-                                           "sut": {"path": str(self.sut), "sha256": digest(self.sut)},
+                                           "sut_overlay": {"path": str(self.sut), "sha256": digest(self.sut)},
                                            "prompt_binary": {"path": str(self.helper), "sha256": digest(self.helper)},
                                            "owner": "tester", "evidence_link": "https://example.test/run",
                                            "prompt_sets": {"default": {"path": str(self.prompt),
@@ -116,7 +116,7 @@ class ManifestTests(unittest.TestCase):
             config = self.manifest['lanes']['L1'].copy()
             config.update({'model': model, 'revision': 'c' * 40,
                            'modality_binary': {'path': str(binary), 'sha256': manifest_tool.sha256_file(binary)},
-                           'sut': {'path': str(sut), 'sha256': manifest_tool.sha256_file(sut)},
+                           'sut_overlay': {'path': str(sut), 'sha256': manifest_tool.sha256_file(sut)},
                            'prompt_sets': {'default': {'path': str(default), 'sha256': manifest_tool.sha256_file(default)}},
                            'fixture_hashes': {name: manifest_tool.sha256_file(root / name) for name in fixtures}})
             self.manifest['lanes'][lane] = config; self.path.write_text(json.dumps(self.manifest))
