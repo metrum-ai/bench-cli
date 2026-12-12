@@ -1,0 +1,24 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "release": "v1.10.0",
+  "issues": [
+    {
+      "number": 490,
+      "title": "cert: native (non-Docker) server mode for release certification",
+      "state": "open",
+      "labels": []
+    },
+    {
+      "number": 491,
+      "title": "cert: enforce milestone feature-to-certification traceability before freeze",
+      "state": "open",
+      "labels": []
+    },
+    {
+      "number": 572,
+      "title": "cert: generate the SUT file with `sut init --probe` on the host and validate it before measuring",
+      "state": "open",
+      "labels": []
+    }
+  ]
+}

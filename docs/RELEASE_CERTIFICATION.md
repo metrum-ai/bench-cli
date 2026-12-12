@@ -144,6 +144,54 @@ prove the supplied changes or history are complete or authenticate evidence.
 Independent review must verify those inputs, randomness policy, approvals and
 raw evidence. Never change a frozen selection to hide a failure.
 
+### Milestone feature coverage
+
+At requirements lock, record each feature's issue number and planned gating
+cases in `docs/releases/VERSION/feature-coverage.json`. The v1.10.0 manifest
+maps each case to a runtime, an image reference and a criterion to observe.
+Use a digest-pinned image for live cases and JSON null for cases without an
+image. The catalog's `Live server` column identifies cases exercising an
+actual serving engine. Record the feature surface as `engine`, `runtime`,
+`runtime metric`, `cache`, `offload`, `session`, `real server`, `client`,
+`harness` or `documentation`. Use a live surface whenever one applies.
+
+Before freeze, refresh and review the complete issue export for the target
+milestone. Record open and closed issues with their numbers, states and labels.
+For GitHub, the following command projects all issue pages and excludes pull
+requests. Replace the milestone number for each release.
+
+```sh
+set -o pipefail
+gh api --paginate 'repos/metrum-ai/bench-cli/issues?milestone=4&state=all&per_page=100' |
+  jq -s 'add | {"$comment":"Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+    release:first(.[].milestone.title),
+    issues:[.[]|select(has("pull_request")|not)|{number,title,state,labels:[.labels[].name]}]|sort_by(.number)}' \
+  > milestone.json
+```
+
+Run the offline gate against the reviewed export and the candidate selection.
+Keep the export, coverage manifest, original selection and gate log with the
+freeze evidence.
+
+```sh
+bash scripts/validation/cert/before_freeze.sh FULL_SHA v1.10.0 selection.json milestone.json
+```
+
+The gate recomputes the selection and requires a disposition for every recorded
+issue, regardless of labels. Every closed issue needs selected pre-tag case
+coverage or a reviewed exemption. An engine or runtime-related feature needs
+at least one catalog case marked live. Issues labelled `measurement`, `metrics`
+or `telemetry` also require a live case. A closed issue exemption replaces the
+mapping with `{"exemption":{"reviewer":"REVIEWER","reason":"SPECIFIC REASON"}}`.
+
+An open milestone issue blocks freeze, even when it already has planned cases.
+If reviewers defer the issue beyond this release, record their decision as
+`{"deferral":{"reviewer":"REVIEWER","reason":"SPECIFIC REASON"}}` in place of
+its mapping. Refresh the export after issues close. The checked-in v1.10.0
+planning export records three open issues and blocks freeze.
+Reviewers verify export completeness, classification, image choice and criteria
+at freeze. The offline check uses the supplied files without querying GitHub.
+
 ### Opt-in carry-over of prior candidate evidence
 
 Metrum AI's validator keeps strict candidate matching by default. An explicitly
