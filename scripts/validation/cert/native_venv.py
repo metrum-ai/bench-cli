@@ -1,6 +1,8 @@
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
 """Build an isolated native engine with a managed CPython and hash-locked wheels."""
+import base64
+import csv
 import hashlib
 import json
 import os
@@ -102,6 +104,133 @@ def check_inventory(rows, expected):
     return installed
 
 
+def tool_pins():
+    pins = {}
+    for line in (LOCKS / 'native-tools-linux-x86_64.sha256').read_text().splitlines():
+        if line and not line.startswith('#'):
+            digest, name = line.split()
+            if not re.fullmatch(HASH, digest) or name in pins:
+                raise ValueError('invalid managed toolchain pin')
+            pins[name] = digest
+    return {'uv_version': '0.13.10', 'uv_sha256': pins['uv-0.13.10'],
+            'interpreter_tree_sha256': pins['cpython-3.12.12-tree']}
+
+
+def verify_uv(path):
+    # Authenticate the executable before even asking it for a version.
+    if sha256(Path(path)) != tool_pins()['uv_sha256']:
+        raise ValueError('uv executable hash mismatch')
+    result = subprocess.run([str(path), '--version'], check=True, text=True, capture_output=True,
+                            env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'})
+    if result.stdout.strip() != 'uv 0.13.10 (x86_64-unknown-linux-gnu)':
+        raise ValueError('uv version mismatch')
+
+
+def check_tree(root, action='tree'):
+    result = subprocess.run(['/bin/bash', '-p', str(Path(__file__).with_name('native_integrity.sh')),
+                             action, str(root)], env={'PATH': '/usr/bin:/bin'}, capture_output=True)
+    if result.returncode:
+        raise ValueError('managed CPython installation tree hash mismatch')
+
+
+def record_hash(path):
+    return 'sha256=' + base64.urlsafe_b64encode(bytes.fromhex(sha256(path))).decode().rstrip('=')
+
+
+def normalize_wheel_records(site):
+    """Correct three known packaging conflicts, only during a fresh hash-locked install."""
+    backend = 'build_backend.py'
+    records = {
+        'flashinfer_python-0.6.18.post1.dist-info': {backend: ('sha256=3Po9Z-ACzqdMgnwBRFkhc7QC-rLbNJBDAFoY3L8d488', '47324')},
+        'torch_c_dlpack_ext-0.1.5.dist-info': {backend: ('sha256=WUgBRce7i-K7htTdoJJ2OVPSLVUAVv8Dv-cEta8gT4k', '3802')},
+    }
+    # Both wheels contain the same top-level build script name. Keep the
+    # installed file in exactly its actual owner's RECORD. The other wheel's
+    # copy was never installed. Wheel file hashes are known from the lock.
+    if all((site / dist / 'RECORD').is_file() for dist in records):
+        content = (record_hash(site / backend), str((site / backend).stat().st_size))
+        if not any(content == files[backend] for files in records.values()):
+            raise ValueError('unrecognized shared wheel build backend')
+        for dist, files in records.items():
+            if files[backend] != content:
+                update_record(site / dist / 'RECORD', {backend: (files[backend], None)})
+
+    # The cp312 x86_64 PyNvVideoCodec wheel on PyPI carries stale RECORD
+    # rows for two post-processed shared objects. These hashes are of the
+    # actual ZIP entries from wheel b59cec7a1a3f78fad13fead78cad8b6d9686827f9ff4477080245457675a01d0.
+    record = site / 'pynvvideocodec-2.0.4.dist-info/RECORD'
+    if record.is_file():
+        updates = {}
+        for cuda, old_hash, old_size, new_hex, new_size in (
+                ('121', 'xHGpsXTzQ7UrIn9fMPOPHQ6LDpkChEOndoAOlWlVpJU', '2407041',
+                 '2fb85f8bcd33c13e240ef2a8c6277f4d5a0260b629ecf9a242a04f1403f582a8', '2443232'),
+                ('130', 'IjqUR4p79WBAgGu86xwJfQFEo88rgPrpl4hdb06yuMI', '2423425',
+                 '14f12a7977c2f681fb01693e41434308bfb5cf0e2c31ed2c29d1176337c86462', '2459616')):
+            name = f'PyNvVideoCodec/PyNvVideoCodec_{cuda}.cpython-312-x86_64-linux-gnu.so'
+            new_hash = base64.urlsafe_b64encode(bytes.fromhex(new_hex)).decode().rstrip('=')
+            updates[name] = (('sha256=' + old_hash, old_size), ('sha256=' + new_hash, new_size))
+        update_record(record, updates)
+
+
+def update_record(record, changes):
+    with record.open(encoding='utf-8', newline='') as stream:
+        rows = list(csv.reader(stream))
+    normalized_rows = []
+    seen = set()
+    for name, digest, size in rows:
+        if name not in changes:
+            normalized_rows.append((name, digest, size))
+            continue
+        before, after = changes[name]
+        if name in seen or (digest, size) != before:
+            raise ValueError(f'unexpected upstream wheel RECORD entry: {name}')
+        seen.add(name)
+        if after:
+            normalized_rows.append((name, *after))
+    if seen != changes.keys():
+        raise ValueError('missing upstream wheel RECORD entry')
+    # Replace instead of mutating an inode that another installation may share.
+    with tempfile.NamedTemporaryFile(dir=record.parent, mode='w', encoding='utf-8', newline='', delete=False) as stream:
+        csv.writer(stream).writerows(normalized_rows)
+    Path(stream.name).replace(record)
+
+
+def verify_records(venv, site):
+    """Verify installed wheel bytes, including scripts installed outside site-packages."""
+    owned = set()
+    records = hashlib.sha256()
+    for record in sorted(site.glob('*.dist-info/RECORD')):
+        if record.is_symlink() or record.parent.is_symlink():
+            raise ValueError('foreign wheel RECORD')
+        records.update(record.parent.name.encode() + b'\0' + bytes.fromhex(sha256(record)))
+        with record.open(encoding='utf-8', newline='') as stream:
+            for name, digest, size in csv.reader(stream):
+                if Path(name).is_absolute():
+                    raise ValueError('absolute wheel RECORD path')
+                path = Path(os.path.normpath(site / name))
+                if not path.is_relative_to(venv) or path.resolve() != path or not path.is_file():
+                    raise ValueError(f'missing or foreign wheel RECORD file: {name}')
+                owned.add(path)
+                if path == record and not digest and not size:
+                    continue
+                algorithm, _, expected = digest.partition('=')
+                if algorithm != 'sha256' or not re.fullmatch(r'[A-Za-z0-9_-]{43}', expected):
+                    raise ValueError(f'invalid hash in wheel RECORD: {name}')
+                if str(path.stat().st_size) != size:
+                    raise ValueError(f'wheel RECORD size mismatch: {name}')
+                if record_hash(path) != digest:
+                    raise ValueError(f'wheel RECORD hash mismatch: {name}')
+    for base, directories, files in os.walk(site):
+        for name in directories:
+            if (Path(base) / name).is_symlink():
+                raise ValueError(f'unowned site-packages symlink: {name}')
+        for name in files:
+            path = Path(base) / name
+            if path not in owned:
+                raise ValueError(f'unowned site-packages file: {path.relative_to(site)}')
+    return records.hexdigest()
+
+
 def _runtime_path(directory, config):
     directory = Path(directory).absolute()
     if directory.resolve() != directory:
@@ -156,6 +285,11 @@ def inspect(directory, config):
     site = venv / 'lib/python3.12/site-packages'
     if site.resolve() != site:
         raise ValueError('foreign native site-packages directory')
+    check_tree(python.resolve().parent.parent)
+    executable = venv / 'bin/vllm'
+    if not executable.is_file() or executable.resolve() != executable or not os.access(executable, os.X_OK):
+        raise ValueError('locked engine console script missing')
+    records = verify_records(venv, site)
     inventory = subprocess.run([str(python), '-I', '-S', '-B', '-c', INVENTORY, str(site)],
                                env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8'}, cwd=directory,
                                check=True, text=True, stdout=subprocess.PIPE)
@@ -163,12 +297,10 @@ def inspect(directory, config):
     if observed['version'] != version:
         raise ValueError('installed interpreter version differs from the native lock')
     installed = check_inventory(observed['packages'], expected)
-    executable = venv / 'bin/vllm'
-    if not executable.is_file() or executable.resolve() != executable or not os.access(executable, os.X_OK):
-        raise ValueError('locked engine console script missing')
     return {'engine': config['engine'], 'version': installed[config['engine']], 'python': str(python),
             'executable': str(executable), 'python_version': version, 'interpreter_sha256': actual_sha,
-            'lock_sha256': config['lock']['sha256'], 'installed_distributions': installed}
+            'lock_sha256': config['lock']['sha256'], 'installed_distributions': installed,
+            'wheel_records_sha256': records, **tool_pins()}
 
 
 def build(directory, config):
@@ -178,6 +310,7 @@ def build(directory, config):
     if uv is None:
         raise ValueError('native runtime requires uv on the harness PATH')
     data = reviewed_lock(config['lock'])
+    verify_uv(uv)
     directory.mkdir(mode=0o700)
     try:
         lock = directory / 'requirements.lock'
@@ -202,9 +335,17 @@ def _install(directory, version, uv, lock):
 
         run(uv, '--no-config', 'python', 'install', version, '--no-bin', '--install-dir', str(managed))
         check_python(base, directory, version)
+        # uv probes CPython during installation. Bytecode is local to that probe.
+        # Only a newly created installation may be normalized.
+        check_tree(base.parent.parent, 'clean-probe-bytecode')
+        check_tree(base.parent.parent)
         run(uv, '--no-config', 'venv', '--no-python-downloads', '--python', str(base), str(venv))
         python, _ = _venv_python(directory, version)
         run(uv, '--no-config', 'pip', 'install', '--python', str(python), '--no-python-downloads',
             '--only-binary=:all:', '--require-hashes', '--default-index', INDEX, '--link-mode', 'copy',
             '--requirements', str(lock))
+        normalize_wheel_records(venv / 'lib/python3.12/site-packages')
         run(uv, '--no-config', '--offline', 'pip', 'check', '--python', str(python))
+        # uv's interpreter queries can write caches even when run in isolated mode.
+        # Leave only installed, authenticated files when the lane is published.
+        check_tree(base.parent.parent, 'clean-probe-bytecode')

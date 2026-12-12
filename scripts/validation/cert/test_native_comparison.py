@@ -22,7 +22,7 @@ class ComparisonTests(unittest.TestCase):
         lock = native_binding.LOCKS / "vllm-0.30.0-cp312-linux-x86_64.txt"
         self.binding = native_binding.freeze_runtime({"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
             "lock": {"path": str(lock), "sha256": execution_evidence.digest(lock)}})
-        self.source = {**self.binding, "python": "/run/test/venv/bin/python",
+        self.source = {**self.binding, "wheel_records_sha256": "1" * 64, "python": "/run/test/venv/bin/python",
                        "executable": "/run/test/venv/bin/vllm", "installed_distributions": native_venv.locked_packages(lock)}
         self.case = "BC-GPU-001"
         self.freeze = self.evidence / "native-freeze.json"

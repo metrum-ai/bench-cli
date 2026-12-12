@@ -47,7 +47,7 @@ def native_reference(args, config):
         raise ValueError("native reference differs from the serving environment")
     python = Path(current["python"])
     command = [str(python), "-I", "-B", "-c", native_server.ENTRY]
-    env = native_server.server_environment(python.parent.parent)
+    env = native_server.server_environment(python.parent.parent, directory.parent)
     env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OPENAI_API_KEY="dummy")
     return command, env
 
@@ -161,7 +161,7 @@ def main():
                      "--extra-body", '{"seed":42,"chat_template_kwargs":{"enable_thinking":true}}', "--disable-tqdm",
                      "--save-result", "--save-detailed", "--result-dir", str(evidence) if native_mode else "/evidence", "--result-filename", "comp-reference-result.json"]
         (evidence / "comp-commands.json").write_text(json.dumps({"candidate": candidate, "reference": reference}, indent=2) + "\n")
-        code, candidate_trace = run_recorded(args, "candidate", candidate, native_server.server_environment() if native_mode else None)
+        code, candidate_trace = run_recorded(args, "candidate", candidate, native_server.server_environment(state=args.out) if native_mode else None)
         result["candidate_exit"] = code
         try:
             code, reference_trace = run_recorded(args, "reference", reference, reference_env)

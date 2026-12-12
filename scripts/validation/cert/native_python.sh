@@ -16,7 +16,7 @@ cert_native_python() (
   [[ ! -e /etc/ld.so.preload && ! -L /etc/ld.so.preload ]] || { echo 'system loader preload is present' >&2; return 1; }
   while IFS= read -r name; do
     case "$name" in
-      HOME|CUDA_VISIBLE_DEVICES|NVIDIA_VISIBLE_DEVICES|NVIDIA_DRIVER_CAPABILITIES|HF_HOME|HF_HUB_CACHE|HF_TOKEN|HF_HUB_OFFLINE|HF_HUB_DISABLE_XET|OMP_NUM_THREADS) ;;
+      CUDA_VISIBLE_DEVICES|NVIDIA_VISIBLE_DEVICES|NVIDIA_DRIVER_CAPABILITIES|HF_HOME|HF_HUB_CACHE|HF_TOKEN|HF_HUB_OFFLINE|HF_HUB_DISABLE_XET|OMP_NUM_THREADS) ;;
       CERT_MODE|CERT_NATIVE_ROOT|CERT_MANIFEST|CERT_MANIFEST_SHA|CERT_LANE|CERT_SHA|CERT_CANDIDATE|CERT_BASELINE|CERT_HF_HUB_CACHE) ;;
       CERT_INPUT_MANIFEST|CERT_CASE_ID|CERT_PHASE_ROOT|CERT_ATTEMPT|CERT_SUT|CERT_SUT_SHA256|CERT_G1_ATTEMPT3_EVIDENCE|CERT_TEST_LLM_BIN) ;;
       CERT_PERF_SEQUENCE|PERF_OWNER|PERF_OFFLINE|DATASETS_DIR|TELEMETRY_YAML|WARMUP|DURATION) ;;
@@ -26,8 +26,9 @@ cert_native_python() (
   done < <(compgen -e)
   # Bash exports functions separately from variables.
   while IFS= read -r name; do export -nf "${name?}"; done < <(compgen -A function)
-  export PATH=/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8
+  export PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8
   local controller="$state/.controller" pin="${BASH_SOURCE[0]%/*}/locks/cpython-3.12.12-linux-x86_64.sha256"
+  local integrity="${BASH_SOURCE[0]%/*}/native_integrity.sh"
   local digest relative extra binary
   local -a records
   mapfile -t records < <(grep -vE '^(#|$)' "$pin")
@@ -42,15 +43,22 @@ cert_native_python() (
     flock -x 9 || exit 1
     if [[ ! -e $binary ]]; then
       mkdir -p -- "$controller/home" || exit 1
-      env -i HOME="$controller/home" PATH="$PATH" uv --no-config --no-cache python install \
+      local uv
+      uv=$(type -P uv) || { echo 'pinned uv required' >&2; exit 1; }
+      /bin/bash -p "$integrity" uv "$uv" || exit 1
+      env -i HOME="$controller/home" PATH="$PATH" "$uv" --no-config --no-cache python install \
         --no-bin --install-dir "$controller/python" 3.12.12 >&2 || exit 1
+      /bin/bash -p "$integrity" clean-probe-bytecode "${binary%/bin/*}" || exit 1
     fi
     [[ $(realpath -e "$binary") == "$(realpath -e "$controller")/python/$relative" ]] || {
       echo 'foreign managed controller interpreter' >&2; exit 1; }
     local actual
     actual=$(sha256sum < "$binary") || exit 1
     [[ ${actual%% *} == "$digest" ]] || { echo 'managed controller interpreter hash mismatch' >&2; exit 1; }
+    /bin/bash -p "$integrity" tree "${binary%/bin/*}" || exit 1
   ) 9>"$controller/lock" || return 1
+  export HOME="$controller/home"
+  mkdir -p -- "$HOME" || return 1
   exec "$binary" -I -S -B "$@"
 )
 

@@ -11,7 +11,8 @@ version=$1
 locks=$(cd -- "$(dirname -- "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-uv=$(command -v uv)
+uv=$(type -P uv)
+/bin/bash -p "$locks/../native_integrity.sh" uv "$uv"
 run_uv() {
     env -i HOME="$work" LANG=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin \
         UV_CACHE_DIR="$work/cache" UV_PYTHON_INSTALL_DIR="$work/python" \
@@ -22,7 +23,7 @@ run_uv python install 3.12.12 --no-bin
 interpreter="$work/python/cpython-3.12.12-linux-x86_64-gnu/bin/python3.12"
 # Resolve the compiler, headers and device libraries from one CUDA toolkit
 # release. FlashInfer compiles its sampling kernel during server warm-up.
-printf '%s\n' "vllm==$version" 'cuda-toolkit[nvcc,cccl]==13.0.3' > "$work/requirements.in"
+printf '%s\n' "vllm==$version" 'cuda-toolkit[nvcc,cccl]==13.0.3' 'nvidia-nvjitlink==13.0.*' > "$work/requirements.in"
 run_uv pip compile "$work/requirements.in" --python "$interpreter" \
     --python-platform x86_64-manylinux_2_35 --only-binary=:all: \
     --default-index https://pypi.org/simple --generate-hashes --no-header --no-annotate \

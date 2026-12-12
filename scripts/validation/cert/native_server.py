@@ -57,17 +57,39 @@ ENTRY = ("import importlib.metadata as m,sys; "
 # The controller starts this script with an isolated interpreter. Child
 # processes inherit only the following operational inputs. In particular the
 # loader, Python import system and engine plugin selection use no ambient flags.
-def server_environment(venv=None):
-    names = ('HOME', 'CUDA_VISIBLE_DEVICES', 'HF_HOME', 'HF_HUB_CACHE',
+def server_environment(venv=None, state=None):
+    names = ('CUDA_VISIBLE_DEVICES', 'HF_HOME', 'HF_HUB_CACHE',
              'HF_HUB_OFFLINE', 'HF_TOKEN', 'HF_HUB_DISABLE_XET',
              'OMP_NUM_THREADS', 'NVIDIA_VISIBLE_DEVICES', 'NVIDIA_DRIVER_CAPABILITIES')
     result = {name: os.environ[name] for name in names if name in os.environ}
-    result.update(PATH='/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin',
+    result.update(PATH='/usr/local/bin:/usr/bin:/bin',
                   LANG='C.UTF-8', PYTHONNOUSERSITE='1', PYTHONDONTWRITEBYTECODE='1',
                   TORCHINDUCTOR_WORKER_START='spawn')
-    if venv:
-        result['VIRTUAL_ENV'] = str(venv)
-        result['PATH'] = str(venv / 'bin') + os.pathsep + result['PATH']
+    require(venv is None or state is not None, 'engine needs a private state directory')
+    if state is not None:
+        home = Path(tempfile.mkdtemp(prefix='home-', dir=state))
+        cache = home / '.cache'
+        result.update(HOME=str(home), XDG_CACHE_HOME=str(cache),
+                      TRITON_CACHE_DIR=str(cache / 'triton'),
+                      TORCHINDUCTOR_CACHE_DIR=str(cache / 'torchinductor'),
+                      VLLM_CACHE_ROOT=str(cache / 'vllm'),
+                      VLLM_ASSETS_CACHE=str(cache / 'vllm/assets'),
+                      VLLM_CONFIG_ROOT=str(home / '.config/vllm'))
+    if venv is not None:
+        toolkit = venv / 'lib/python3.12/site-packages/nvidia/cu13'
+        compiler = toolkit / 'bin/nvcc'
+        require(compiler.resolve(strict=True) == compiler and os.access(compiler, os.X_OK),
+                'locked CUDA compiler missing or redirected')
+        path = os.pathsep.join((str(venv / 'bin'), str(toolkit / 'bin'), result['PATH']))
+        require(shutil.which('nvcc', path=path) == str(compiler), 'foreign nvcc in engine PATH')
+        # FlashInfer links with -lcudart and -lcuda. Wheels and runtime-only
+        # driver installations may ship only their versioned shared objects.
+        lib = home / 'link'
+        lib.mkdir()
+        (lib / 'libcudart.so').symlink_to((toolkit / 'lib/libcudart.so.13').resolve(strict=True))
+        (lib / 'libcuda.so').write_text('INPUT ( -l:libcuda.so.1 )\n')
+        result.update(VIRTUAL_ENV=str(venv), PATH=path, CUDA_HOME=str(toolkit),
+                      FLASHINFER_NVCC=str(compiler), LIBRARY_PATH=str(lib))
     return result
 
 
@@ -124,7 +146,9 @@ def server_command(args):
         require('--omni' in args.flags, 'catalog image-generation engine requires --omni')
     require(args.model and re.fullmatch(r'[a-f0-9]{40}', args.revision or ''), 'pinned model revision required')
     blocked = {'--host', '--port', '--revision', '--model', '--uds', '--config'}
-    require(all(flag.split('=')[0] not in blocked for flag in args.flags), 'native flags override a pinned field')
+    options = [flag.partition('=')[0] for flag in args.flags if flag.startswith('--')]
+    require(not any(name.startswith(option) for option in options for name in blocked),
+            'native flags override a pinned field')
     provenance = build_runtime(args.state_dir, config)
     command = [provenance['python'], '-I', '-B', '-c', ENTRY, 'serve', args.model, '--revision', args.revision,
                '--host', '127.0.0.1', '--port', str(args.port), *args.flags]
@@ -215,34 +239,68 @@ def allocate_cgroup(owner):
         raise
 
 
-def signal_owned_worker(pid, sig, record):
-    # Managed CPython can omit its pidfd bindings even on Linux hosts that
-    # support them. Use libc so the identity check and signal share one handle.
-    libc = ctypes.CDLL(None, use_errno=True)
-    fd = libc.pidfd_open(pid, 0)
-    if fd < 0:
+def pidfd_syscall(number, *args):
+    # The native wheel lock targets Linux x86_64. Older glibc exports
+    # syscall() even when it has no named pidfd wrappers.
+    if os.uname().machine != 'x86_64':
+        raise OSError(errno.ENOSYS, 'no raw pidfd ABI configured for this architecture')
+    result = ctypes.CDLL(None, use_errno=True).syscall(number, *args)
+    if result < 0:
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error))
+    return result
+
+
+def signal_owned_worker(pid, sig, record):
+    observed = proc(pid)
+    if observed is None or pid not in processes(record):
+        return None
     try:
-        if pid in processes(record) and libc.pidfd_send_signal(fd, sig, None, 0) < 0:
-            error = ctypes.get_errno()
-            raise OSError(error, os.strerror(error))
-    finally:
-        os.close(fd)
+        open_fd = getattr(os, 'pidfd_open', None)
+        fd = open_fd(pid) if open_fd else pidfd_syscall(434, pid, 0)
+        try:
+            if pid not in processes(record):
+                return None
+            send = getattr(signal, 'pidfd_send_signal', None)
+            if send:
+                send(fd, sig)
+            else:
+                pidfd_syscall(424, fd, sig, None, 0)
+            return 'pidfd'
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        if exc.errno != errno.ENOSYS:
+            raise
+    # Without kernel pidfds the last identity check and kill cannot be
+    # atomic. Report this mode so retained evidence exposes that limitation.
+    if pid in processes(record):
+        current = proc(pid)
+        if current and current[3] == observed[3]:
+            os.kill(pid, sig)
+            return 'pid-start-time'
+    return None
 
 
 def terminate(record, abrupt=False):
+    methods = set()
     for sig in ((signal.SIGKILL,) if abrupt else (signal.SIGTERM, signal.SIGKILL)):
         pids = processes(record)
         if not pids:
             break
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + (30 if sig == signal.SIGTERM else 5)
+        signaled = set()
         # Keep the subreaper alive until every worker (including detached
         # grandchildren) has exited. Recheck for forks during termination.
         while pids and time.monotonic() < deadline:
             for pid in pids - {record['pid']}:
                 with contextlib.suppress(ProcessLookupError):
-                    signal_owned_worker(pid, sig, record)
+                    observed = proc(pid)
+                    if observed and (pid, observed[3]) not in signaled:
+                        method = signal_owned_worker(pid, sig, record)
+                        if method:
+                            methods.add(method)
+                            signaled.add((pid, observed[3]))
             time.sleep(.1)
             pids = processes(record)
     remaining = sorted(processes(record))
@@ -255,7 +313,8 @@ def terminate(record, abrupt=False):
             group.rmdir()
     listening = bool(listen_inodes(record['port']))
     require(not listening, 'native server port still has a listener')
-    return {'owned_processes': remaining, 'listening': listening}
+    return {'owned_processes': remaining, 'listening': listening, 'signal_methods': sorted(methods),
+            'process_tracking': 'cgroup-and-subreaper' if record['cgroup'] else 'session-and-subreaper-only'}
 
 
 def ownership(args):
@@ -315,8 +374,11 @@ def start(args):
         try:
             with (state / 'native-server.log').open('xb') as log:
                 venv = Path(provenance['python']).parent.parent if 'python' in provenance else None
-                environment = server_environment(venv)
-                supervisor = [sys.executable, '-I', '-S', __file__, '_supervise', *command]
+                environment = server_environment(venv, state)
+                if venv:
+                    log.write(f"native nvcc: {environment['FLASHINFER_NVCC']}\n".encode())
+                    log.flush()
+                supervisor = [sys.executable, '-I', '-S', '-B', __file__, '_supervise', *command]
                 child = subprocess.Popen(supervisor, env=environment, stdin=subprocess.PIPE,
                                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
                 if group:
@@ -349,10 +411,16 @@ def start(args):
                     pass
             time.sleep(.25)
         raise TimeoutError('native server readiness timeout')
-    except BaseException:
-        with locked(state):
-            cleanup(args)
-        child.wait(timeout=5)
+    except BaseException as primary:
+        try:
+            with locked(state):
+                cleanup(args)
+        except Exception as exc:
+            primary.add_note(f'native cleanup after readiness failure: {exc}')
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired as exc:
+            primary.add_note(f'native supervisor still running after cleanup: {exc}')
         raise
 
 
@@ -398,5 +466,5 @@ if __name__ == '__main__':
         if sys.argv[1:2] == ['_supervise']:
             sys.exit(supervise(sys.argv[2:]))
         main()
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
-        sys.exit(f'native server failed: {exc}')
+    except (AttributeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        sys.exit('\n'.join([f'native server failed: {exc}', *getattr(exc, '__notes__', [])]))

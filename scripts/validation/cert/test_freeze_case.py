@@ -83,6 +83,7 @@ class FreezeCaseTests(unittest.TestCase):
                 manifest = freeze_case.freeze(args)
             self.assertIn(config["native"]["lock"], manifest["inputs"])
             self.assertIn(freeze_case.pin(lock.parent / "cpython-3.12.12-linux-x86_64.sha256"), manifest["inputs"])
+            self.assertIn(freeze_case.pin(lock.parent / "native-tools-linux-x86_64.sha256"), manifest["inputs"])
             binding = manifest["native_runtime"]
             self.assertEqual(binding["lock_sha256"], digest(lock))
             self.assertEqual(binding["version"], "0.30.0")

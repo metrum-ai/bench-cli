@@ -3,13 +3,10 @@
 """Exercise the native lifecycle against a local wheel and a real process tree."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 import hashlib
 import json
-import ctypes
 import os
 import shutil
-import select
 from pathlib import Path
 import socket
 import subprocess
@@ -66,10 +63,11 @@ def fake_runtime(root):
     helper = root / 'helpers'
     helper.mkdir()
     source = Path(server.__file__).parent
-    for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'manifest_tool.py'):
+    for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'native_integrity.sh', 'manifest_tool.py'):
         shutil.copy2(source / filename, helper / filename)
     shutil.copy2(source / 'native_binding.py', helper / 'native_binding.py')
     (helper / 'locks').mkdir()
+    shutil.copy2(source / 'locks/native-tools-linux-x86_64.sha256', helper / 'locks')
     wheel = make_wheel(root)
     lock = root / 'requirements.lock'
     lock.write_text('vllm==1.0 --hash=sha256:' + wheel['sha256'] + '\n')
@@ -80,6 +78,12 @@ def fake_runtime(root):
 from pathlib import Path
 def interpreter_sha256(version):
     return hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()
+def tool_pins():
+    pins = {name:digest for digest,name in (line.split() for line in
+        (Path(__file__).parent / 'locks/native-tools-linux-x86_64.sha256').read_text().splitlines()
+        if line and not line.startswith('#'))}
+    return {'uv_version':'0.13.10','uv_sha256':pins['uv-0.13.10'],
+            'interpreter_tree_sha256':pins['cpython-3.12.12-tree']}
 def locked_packages(lock):
     return {'vllm':'1.0'}
 def build(directory, config):
@@ -87,6 +91,11 @@ def build(directory, config):
     subprocess.run([sys.executable, '-I', '-m', 'venv', '--without-pip', venv], check=True)
     python = venv / 'bin/python'
     site = Path(subprocess.check_output([python, '-I', '-c', "import sysconfig;print(sysconfig.get_path('purelib'))"], text=True).strip())
+    toolkit = venv / 'lib/python3.12/site-packages/nvidia/cu13'
+    (toolkit / 'bin').mkdir(parents=True)
+    (toolkit / 'bin/nvcc').touch(mode=0o755)
+    (toolkit / 'lib').mkdir()
+    (toolkit / 'lib/libcudart.so.13').touch()
     wheel, = Path(config['lock']['path']).parent.glob('*.whl')
     with zipfile.ZipFile(wheel) as archive:
         archive.extractall(site)
@@ -97,7 +106,7 @@ def inspect(directory, config):
     python = directory / 'venv/bin/python'
     return {'python': str(python), 'executable': str(directory / 'venv/bin/vllm'), 'engine': config['engine'], 'version': config['version'],
             'lock_sha256': config['lock']['sha256'], 'python_version': config['python_version'],
-            'interpreter_sha256': hashlib.sha256(python.read_bytes()).hexdigest(), 'installed_distributions': {'vllm':'1.0'}}
+            'interpreter_sha256': hashlib.sha256(python.read_bytes()).hexdigest(), 'installed_distributions': {'vllm':'1.0'}, 'wheel_records_sha256':'1'*64, **tool_pins()}
 """)
     return helper, config
 
@@ -111,6 +120,12 @@ def stage_controller(helper, state):
     (binary.parent.parent / 'lib').symlink_to(Path(sys.base_prefix) / 'lib', target_is_directory=True)
     pin = helper / 'locks/cpython-3.12.12-linux-x86_64.sha256'
     pin.write_text(f'{server.file_digest(binary)}  {relative}\n')
+    tree = subprocess.check_output(['/bin/bash', helper / 'native_integrity.sh', 'tree-hash', binary.parent.parent],
+                                   text=True).strip()
+    tool_pin = helper / 'locks/native-tools-linux-x86_64.sha256'
+    lines = tool_pin.read_text().splitlines()
+    tool_pin.write_text(''.join((tree + '  cpython-3.12.12-tree' if line.endswith('cpython-3.12.12-tree') else line) + '\n'
+                                for line in lines))
     return binary
 
 
@@ -129,9 +144,6 @@ class NativeTests(unittest.TestCase):
                 return subprocess.run([sys.executable, helper / "native_server.py", operation, '--state-dir', state,
                                        '--port', str(port), '--owner', owner, *extra],
                                       capture_output=True, check=check, text=True, timeout=55)
-            descriptors = ExitStack()
-            self.addCleanup(descriptors.close)
-            exited = select.poll()
             launch = invoke('start', '--config', config, '--model', 'model', '--revision', REVISION,
                             '--modality', 'llm', '--timeout', '10', '--', check=False)
             try:
@@ -141,27 +153,29 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(receipt['interpreter_sha256'], server.file_digest(Path(receipt['python'])))
                 self.assertEqual(receipt['version'], '1.0')
                 self.assertTrue(Path(receipt['executable']).is_file())
+                toolkit = Path(receipt['python']).parents[1] / 'lib/python3.12/site-packages/nvidia/cu13'
+                self.assertIn(f'native nvcc: {toolkit}/bin/nvcc', (state / 'native-server.log').read_text())
                 invoke('status')
                 record = json.loads((state / 'native-ownership.json').read_text())
                 owned = server.processes(record)
                 self.assertGreaterEqual(len(owned), 3)
-                for pid in owned:
-                    fd = ctypes.CDLL(None).pidfd_open(pid, 0)
-                    self.assertGreaterEqual(fd, 0)
-                    descriptors.callback(os.close, fd)
-                    exited.register(fd, select.POLLIN)
-                self.assertEqual(exited.poll(0), [])
+                births = {pid: server.proc(pid)[3] for pid in owned}
                 self.assertNotEqual(invoke('stop', owner='0' * 32, check=False).returncode, 0)
                 invoke('status')
             finally:
                 if (state / 'native-ownership.json').exists():
                     invoke('stop')
             invoke('verify')
-            # Poll the original process handles independently of the ownership scan.
-            self.assertEqual(len(exited.poll(0)), len(owned))
+            # Check the original workers directly even on kernels without pidfds.
+            for pid, ticks in births.items():
+                current = server.proc(pid)
+                self.assertTrue(current is None or current[0] == 'Z' or current[3] != ticks)
             self.assertFalse(server.processes(record))
             self.assertFalse(server.listen_inodes(port))
-            self.assertIn('/v1/models', invoke('logs').stdout)
+            log = invoke('logs').stdout
+            self.assertIn('/v1/models', log)
+            compiler = Path(receipt['python']).parent.parent / 'lib/python3.12/site-packages/nvidia/cu13/bin/nvcc'
+            self.assertIn(f'native nvcc: {compiler}\n', log)
             with socket.socket() as unrelated:
                 unrelated.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 unrelated.bind(('127.0.0.1', port))
@@ -279,7 +293,9 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(cmd[-9:], ['serve', 'model', '--revision', REVISION, '--host', '127.0.0.1',
                                              '--port', '8000', '--omni'])
                 build.assert_called_once_with(state, {'engine': 'vllm-omni'})
-                for flags, error in (([], 'requires --omni'), (['--omni', '--port=9000'], 'pinned field')):
+                for flags, error in (([], 'requires --omni'), (['--omni', '--port=9000'], 'pinned field'),
+                                     (['--omni', '--revi=bad'], 'pinned field'),
+                                     (['--omni', '--con', '/tmp/other'], 'pinned field')):
                     args.flags = flags
                     with self.assertRaisesRegex(ValueError, error):
                         server.server_command(args)
@@ -287,6 +303,33 @@ class NativeTests(unittest.TestCase):
                 args.modality = 'llm'
                 with self.assertRaisesRegex(ValueError, 'does not match modality'):
                     server.server_command(args)
+
+    def test_engine_uses_locked_nvcc_and_fresh_caches(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = Path(temp)
+            venv = state / 'venv'
+            toolkit = venv / 'lib/python3.12/site-packages/nvidia/cu13'
+            compiler = toolkit / 'bin/nvcc'
+            compiler.parent.mkdir(parents=True)
+            compiler.touch(mode=0o755)
+            (toolkit / 'lib').mkdir()
+            (toolkit / 'lib/libcudart.so.13').touch()
+            cache_vars = ('HOME', 'XDG_CACHE_HOME', 'TRITON_CACHE_DIR', 'TORCHINDUCTOR_CACHE_DIR',
+                          'VLLM_CACHE_ROOT', 'VLLM_CONFIG_ROOT', 'VLLM_ASSETS_CACHE')
+            with patch.dict(os.environ, dict.fromkeys((*cache_vars, 'CUDA_HOME', 'FLASHINFER_NVCC'), '/host')):
+                env = server.server_environment(venv, state)
+                second = server.server_environment(venv, state)
+            self.assertEqual(shutil.which('nvcc', path=env['PATH']), str(compiler))
+            self.assertEqual(env['FLASHINFER_NVCC'], str(compiler))
+            self.assertEqual(env['CUDA_HOME'], str(toolkit))
+            self.assertNotIn('/usr/local/cuda/bin', env['PATH'].split(os.pathsep))
+            for name in cache_vars:
+                self.assertTrue(Path(env[name]).is_relative_to(state))
+                self.assertNotEqual(env[name], second[name])
+            self.assertTrue(Path(env['HOME']).is_dir())
+            compiler.unlink()
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                server.server_environment(venv, state)
 
     def test_ambient_engine_environment_is_not_inherited(self):
         unsafe = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "VLLM_PLUGINS")

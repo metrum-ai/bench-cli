@@ -10,7 +10,7 @@ LOCKS = Path(__file__).resolve().with_name("locks")
 
 
 def freeze_runtime(config):
-    from native_venv import interpreter_sha256, locked_packages
+    from native_venv import interpreter_sha256, locked_packages, tool_pins
 
     if not isinstance(config, dict) or set(config) != {"engine", "version", "python_version", "lock"}:
         raise ValueError("native runtime requires engine, version, python_version and a committed lock")
@@ -31,7 +31,7 @@ def freeze_runtime(config):
         raise ValueError("native engine version differs from the committed lock")
     return {"engine": engine, "version": config["version"], "python_version": config["python_version"],
             "interpreter_sha256": interpreter_sha256(config["python_version"]),
-            "lock_name": path.name, "lock_sha256": pin["sha256"]}
+            "lock_name": path.name, "lock_sha256": pin["sha256"], **tool_pins()}
 
 
 def check_binding(binding):
@@ -48,8 +48,11 @@ def check_generation(binding, source):
     from native_venv import locked_packages
 
     check_binding(binding)
-    if any(source.get(key) != binding[key] for key in ("engine", "version", "python_version", "interpreter_sha256", "lock_sha256")):
+    if any(source.get(key) != binding[key] for key in ("engine", "version", "python_version", "interpreter_sha256",
+            "interpreter_tree_sha256", "uv_version", "uv_sha256", "lock_sha256")):
         raise ValueError("native generation differs from frozen lock, interpreter or engine")
+    if not re.fullmatch(r"[a-f0-9]{64}", str(source.get("wheel_records_sha256", ""))):
+        raise ValueError("native generation lacks verified wheel RECORD evidence")
     if any(not isinstance(source.get(key), str) or not Path(source[key]).is_absolute() for key in ("python", "executable")):
         raise ValueError("native generation lacks absolute managed runtime paths")
     if source.get("installed_distributions") != locked_packages(LOCKS / binding["lock_name"]):

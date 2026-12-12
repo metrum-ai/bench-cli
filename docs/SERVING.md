@@ -70,17 +70,25 @@ that contain spaces. Use the same `--native-state-dir`, `--port`, and
 randomly generated 32-character hexadecimal `--cert-owner` for subsequent
 operations.
 
-Provide uv on the system executable path, Bash, flock, sha256sum, the GPU
+Provide the pinned uv 0.13.10 executable on the system path, Bash, GNU tar,
+Perl, flock, sha256sum, the GPU
 driver, disk space for the wheels and model, and access to PyPI and the
-managed CPython download. Install jq when running a certification lane. Native
+managed CPython download. Native certification lanes also use jq. Native
 setup installs managed CPython in private state and creates an isolated venv.
 It installs binary distributions with `--require-hashes` and checks the
 installed package inventory against the lock before starting the server.
+The controller authenticates the uv executable before use, verifies the managed
+interpreter tree, and rejects changed or unowned files in site-packages.
 The launch environment restricts exported variables, selects the venv for
-workers, and requires `/etc/ld.so.preload` to be absent.
+workers, and requires `/etc/ld.so.preload` to be absent. Each native server
+generation gets a fresh home and private FlashInfer, Triton, TorchInductor,
+and vLLM caches. The launcher sets `CUDA_HOME` to the wheel-installed
+toolkit in the venv, selects its `nvcc` for FlashInfer, and records the
+resolved compiler path in `native-server.log`. A configured Hugging Face
+hub cache can still supply pinned model weights for offline runs.
 
-Each generation writes its interpreter path and SHA-256, lock SHA-256, and
-observed engine version to `native-provenance.json`. Keep that file with its
+Each generation writes its interpreter path, executable and tree hashes, uv
+identity, wheel RECORD digest, lock SHA-256, and observed engine version to `native-provenance.json`. Keep that file with its
 ownership and cleanup receipts. The [certification runbook](../scripts/validation/cert/README.md#native-serving)
 describes the lane declaration and evidence layout.
 
@@ -89,7 +97,14 @@ cgroup v2 subtree, when available, provides additional containment. Readiness
 requires an owned listening socket and a successful models request. The state
 directory retains the engine identity, process ownership record and server log.
 `stop` terminates owned workers and checks for remaining processes and
-listeners. `verify` repeats these checks using the retained cleanup receipt.
+listeners. Workers have 30 seconds to handle SIGTERM before escalation. The
+cleanup receipt lists the signal methods used. A pidfd binds the signal to
+the original process. On kernels that lack pidfds, `pid-start-time` means the
+controller rechecked ownership and process start time immediately before
+signaling the numeric PID. The check and signal are separate kernel operations.
+The receipt also records the tracking scope. With `session-and-subreaper-only`,
+a detached worker can escape observation if the subreaper dies before it.
+`verify` repeats the process and port checks using the retained cleanup receipt.
 
 ## Pitfalls specific to this CLI
 

@@ -181,14 +181,20 @@ class NativeLaneTests(unittest.TestCase):
         import native_binding
         import native_venv
         controller_sha = manifest_tool.sha256_file(controller_python)
-        with patch.object(native_binding, "LOCKS", directory / "locks"), patch.object(
-                native_venv, "interpreter_sha256", return_value=controller_sha):
+        with (patch.object(native_binding, "LOCKS", directory / "locks"),
+              patch.object(native_venv, "LOCKS", directory / "locks"),
+              patch.object(native_venv, "interpreter_sha256", return_value=controller_sha)):
             binding = native_binding.freeze_runtime(self.config["native"])
             (self.evidence / "native-freeze.json").write_text(json.dumps({"native_runtime": binding}))
             result_writer.publish_native(self.root)
         result = json.loads((self.root / "results" / target.name).read_text())
         self.assertEqual(result["versions"]["native_servers"]["primary-0001"]["lock_sha256"], self.config["native"]["lock"]["sha256"])
-        self.assertIn("evidence/primary-0001-native-cleanup.json", result["output_hashes"])
+        cleanup_path = "evidence/primary-0001-native-cleanup.json"
+        self.assertEqual(result["output_hashes"][cleanup_path], manifest_tool.sha256_file(self.root / cleanup_path))
+        cleanup = json.loads((self.root / cleanup_path).read_text())
+        self.assertIn(cleanup["process_tracking"], ("session-and-subreaper-only", "cgroup-and-subreaper"))
+        self.assertTrue(cleanup["signal_methods"])
+        self.assertLessEqual(set(cleanup["signal_methods"]), {"pidfd", "pid-start-time"})
         (self.evidence / "primary-0001-native-cleanup.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "cleanup evidence changed"):
             result_writer.with_native_receipts(self.root, result)

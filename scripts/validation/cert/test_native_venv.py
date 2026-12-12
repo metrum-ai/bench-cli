@@ -18,9 +18,12 @@ class ReleasedLockTests(unittest.TestCase):
         lock = runtime.LOCKS / 'vllm-0.30.0-cp312-linux-x86_64.txt'
         pins = runtime.locked_packages(lock)
         release = pins['nvidia-cuda-runtime'].split('.')[:2]
-        for component in ('nvidia-cuda-nvcc', 'nvidia-cuda-crt', 'nvidia-cuda-cccl', 'nvidia-nvvm'):
+        for component in ('nvidia-cuda-nvcc', 'nvidia-cuda-crt', 'nvidia-cuda-cccl', 'nvidia-nvvm',
+                          'nvidia-nvjitlink'):
             with self.subTest(component=component):
                 self.assertEqual(pins[component].split('.')[:2], release)
+        # CUTLASS requires this standalone disassembler at >=13.3. Review any pin change.
+        self.assertEqual(pins['nvidia-cuda-nvdisasm'], '13.5.76')
 
 
 class ManagedVenvTests(unittest.TestCase):
@@ -31,6 +34,8 @@ class ManagedVenvTests(unittest.TestCase):
         self.directory = self.root / 'runtime'
         self.locks = self.root / 'locks'
         self.locks.mkdir()
+        import shutil
+        shutil.copyfile(runtime.LOCKS / 'native-tools-linux-x86_64.sha256', self.locks / 'native-tools-linux-x86_64.sha256')
         lock = self.locks / 'fixture.txt'
         lock.write_text(''.join(f'{name}==1.0 --hash=sha256:{"a" * 64}\n' for name in ('torch', 'vllm')))
         self.config = {'engine': 'vllm', 'version': '1.0', 'python_version': runtime.PYTHON_VERSION,
@@ -42,7 +47,8 @@ class ManagedVenvTests(unittest.TestCase):
         self.rows = [['Torch', '1.0'], ['vllm', '1.0']]
         self.observed_version = runtime.PYTHON_VERSION
         self.foreign = False
-        for item in (patch.object(runtime, 'LOCKS', self.locks), patch.object(runtime.shutil, 'which', return_value='/tools/uv')):
+        for item in (patch.object(runtime, 'LOCKS', self.locks), patch.object(runtime.shutil, 'which', return_value='/tools/uv'),
+                     patch.object(runtime, 'verify_uv'), patch.object(runtime, 'check_tree')):
             item.start()
             self.addCleanup(item.stop)
 

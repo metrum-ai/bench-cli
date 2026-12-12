@@ -417,11 +417,13 @@ To update the wheel lock for a new engine version, follow the
 [lock regeneration instructions](locks/README.md).
 
 The launcher installs managed CPython and creates a fresh venv per lane.
-Restarts share that lane's runtime only after rechecking its identity and
-installed inventory.
+Before reuse, the launcher verifies the managed interpreter tree, installed
+wheel RECORDs and file ownership. Each generation gets a private home and
+fresh JIT caches. FlashInfer uses the nvcc from the locked NVIDIA toolkit.
 The package installer verifies wheel hashes and dependencies. Setup checks
 the actual environment and records the interpreter path, interpreter digest,
-lock digest and installed engine version. Worker processes use the same venv.
+lock digest, verified uv version and binary digest, and installed engine version.
+Worker processes use the same venv.
 
 Run each case with the normal launcher. Each native server generation records
 its own provenance and cleanup receipt in the evidence directory. The historical

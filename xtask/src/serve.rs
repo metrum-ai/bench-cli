@@ -471,7 +471,6 @@ fn run_native(
     let mut command = Command::new("/bin/bash");
     command.env_clear();
     for key in [
-        "HOME",
         "CUDA_VISIBLE_DEVICES",
         "HF_HOME",
         "HF_HUB_CACHE",
@@ -489,7 +488,7 @@ fn run_native(
         }
     }
     command
-        .env("PATH", "/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin")
+        .env("PATH", "/usr/local/bin:/usr/bin:/bin")
         .env("LANG", "C.UTF-8")
         .arg("-p")
         .arg(args.root.join("scripts/validation/cert/native_python.sh"))

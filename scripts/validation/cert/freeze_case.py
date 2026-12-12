@@ -138,6 +138,7 @@ def freeze(args):
     inputs.update(harness_sources(root))
     if runtime:
         inputs.add(root / "locks" / runtime["lock_name"])
+        inputs.add(root / "locks/native-tools-linux-x86_64.sha256")
         inputs.add(root / "locks" / f"cpython-{runtime['python_version']}-linux-x86_64.sha256")
     if args.command_json:
         inputs.add(args.command_json.resolve())
