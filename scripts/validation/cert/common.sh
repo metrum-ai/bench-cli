@@ -51,6 +51,11 @@ cert_parse() {
   local uses_oci=false
   if [[ -n ${CERT_NATIVE_BOOTSTRAP:-} || -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]]; then
     uses_oci=true
+  elif [[ -n ${CERT_INPUT_MANIFEST:-} ]] && /usr/bin/grep -Eq 'native_oci_reference|\\u' "$CERT_INPUT_MANIFEST" &&
+       /usr/bin/jq -e 'has("native_oci_reference")' "$CERT_INPUT_MANIFEST" >/dev/null; then
+    uses_oci=true
+  # A lane manifest without this key (literal or JSON-escaped) leaves Docker
+  # and native wheel runs independent of jq.
   elif /usr/bin/grep -Eq 'oci_reference|\\u' "$CERT_MANIFEST"; then
     uses_oci=$(/usr/bin/jq -er --arg lane "$CERT_LANE" \
       '.lanes[$lane].native | has("oci_reference") | tostring' "$CERT_MANIFEST") || return 1
@@ -68,7 +73,10 @@ cert_parse() {
     python3() {
       if [[ ${1:-} == "$CERT_DIR/"*.py ]]; then
         /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" \
-          -c 'import os,runpy,sys; sys.argv=sys.argv[1:]; sys.path.append(os.path.dirname(sys.argv[0])); runpy.run_path(sys.argv[0],run_name="__main__")' "$@"
+          -c 'import os, runpy, sys
+sys.argv = sys.argv[1:]
+sys.path.append(os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name="__main__")' "$@"
       else
         /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" "$@"
       fi

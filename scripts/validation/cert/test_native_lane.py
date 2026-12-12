@@ -98,6 +98,17 @@ class NativeLaneTests(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         self.assertIn("requires the controller bootstrap descriptor", missing.stderr)
 
+        # The controller's frozen case also requires the guard if the lane
+        # description has lost its OCI declaration.
+        original_lane = self.manifest.read_bytes()
+        self.manifest.write_text(json.dumps({"lanes": {"G1": {"mode": "docker"}}}))
+        frozen = self.root / "frozen-case.json"
+        frozen.write_text(json.dumps({"native_oci_reference": {"bootstrap_sha256": "a" * 64}}))
+        env["CERT_INPUT_MANIFEST"] = str(frozen)
+        self.assertIn("requires the controller bootstrap descriptor", preflight().stderr)
+        del env["CERT_INPUT_MANIFEST"]
+        self.manifest.write_bytes(original_lane)
+
         fixture = OciFixture(self.root / "isolated")
         descriptor = self.root / "bootstrap"
         descriptor.write_bytes(oci.bootstrap_descriptor(fixture.reference))
