@@ -98,6 +98,28 @@ class SelectionTests(unittest.TestCase):
         (self.results / 'BC-POST-001.json').write_text(json.dumps(self.record('BC-POST-001')))
         self.assertFalse(validator.validate(self.catalog, self.results, self.sha, now, selection=selection, include_post=True)[1])
 
+    def test_retired_integration_case_is_never_selected_or_accepted(self):
+        catalog = Path(__file__).resolve().parents[3] / 'docs/RELEASE_CERTIFICATION_CATALOG.csv'
+        rows = validator.load_catalog(catalog)
+        case = 'BC-INTEG-001'
+        self.assertEqual('RETIRED', rows[case]['Parallel group'])
+        selection = select.make_selection(rows, select.catalog_hash(catalog), self.sha,
+                                          1.0, 3, ['unmapped-file'], [])
+        self.assertNotIn(case, selection['selected'])
+        now = dt.datetime(2026, 2, 1, tzinfo=dt.timezone.utc)
+        record = self.record(case)
+        for result in ('PASS', 'N-A'):
+            with self.subTest(result=result):
+                record.update(result=result, case_start_utc='2026-01-01T00:00:00Z',
+                              approval=dict(reason='test', requester='owner', approver='reviewer',
+                                            scope=case, approved_utc='2025-12-31T00:00:00Z',
+                                            expires_utc='2026-03-01T00:00:00Z'))
+                self.assertEqual(result, validator.check_record(record, self.sha, self.root, now))
+                (self.results / f'{case}.json').write_text(json.dumps(record))
+                table, errors = validator.validate(catalog, self.results, self.sha, now)
+                self.assertIn(f'{case}.json: unexpected ID or filename', errors)
+                self.assertNotIn(case, {row['ID'] for row in table})
+
     def test_history_csv_is_newest_first_and_requires_unique_release(self):
         p = self.root / 'history.csv'
         p.write_text('Release,ID,Result\nv1,BC-SSE-001,PASS\nv1,BC-SSE-002,NOT-SELECTED\n')
@@ -114,7 +136,7 @@ class PublicCatalogTests(unittest.TestCase):
         expected_core = {'BC-LIVE-001', 'BC-LIVE-002', 'BC-LIVE-003', 'BC-LIVE-004',
                          'BC-REASON-001', 'BC-REASON-002', 'BC-REASON-003', 'BC-REASON-004',
                          'BC-REASON-006', 'BC-PERF-001', 'BC-PERF-002', 'BC-PERF-003',
-                         'BC-COMP-003', 'BC-OPS-001', 'BC-INTEG-001'}
+                         'BC-COMP-003', 'BC-OPS-001'}
         self.assertTrue(all(rows[case]['Selection'] == 'core' for case in expected_core))
         self.assertTrue(all(r['Selection'] == 'core' for r in rows.values() if r['Area'] in {'PACK', 'REL', 'POST'}))
         self.assertTrue(all('monthly' not in r['Cadence'].split(';') for r in rows.values()))

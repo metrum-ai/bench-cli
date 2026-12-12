@@ -95,12 +95,12 @@ def freeze(args):
             runtime = freeze_runtime(config["native"])
     root = Path(__file__).parent
     if args.command_json:
-        if args.case not in ('BC-COMP-001', 'BC-OPS-001', 'BC-INTEG-001'):
-            raise ValueError('custom commands are restricted to barrier/cleanup/signoff cases')
+        if args.case not in ('BC-COMP-001', 'BC-OPS-001'):
+            raise ValueError('custom commands are restricted to barrier and cleanup cases')
         command = json.loads(args.command_json.read_text())
     else:
-        if args.case in ("BC-COMP-001", "BC-OPS-001", "BC-INTEG-001"):
-            raise ValueError("barrier/cleanup/external-signoff cases require an explicit frozen command")
+        if args.case in ("BC-COMP-001", "BC-OPS-001"):
+            raise ValueError("barrier/cleanup cases require an explicit frozen command")
         lane_name = "comp002" if args.case == "BC-COMP-002" else row['Parallel group'].lower()
         command = [str((root / "case_entry.sh").resolve()), "--case", args.case, "--lane", lane_name,
                    "--candidate", str(args.candidate.resolve()),

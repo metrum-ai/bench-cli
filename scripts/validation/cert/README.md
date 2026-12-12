@@ -211,12 +211,9 @@ RC-GPU IDs, without missing/duplicate/extra IDs. All manifests are verified
 before any launch and rechecked at each execution boundary. The order in the
 index is the execution order, so dependencies must precede their barriers.
 
-BC-COMP-001, BC-OPS-001 and externally signed BC-INTEG-001 require an explicit
-pinned command via `freeze_case.py --command-json`: they are respectively a
-post-measurement barrier, external resource cleanup and externally reviewed
-integration evidence, not independent model-load commands. Their required source
-results/sign-off must exist before freezing those case inputs. Do not invent
-future hashes, bypass sign-off, or interpret collection-only output as PASS.
+BC-COMP-001 and BC-OPS-001 require an explicit pinned command via
+`freeze_case.py --command-json`. Freeze their source results after measurement
+and resource cleanup respectively.
 
 ## GPU development runners
 
@@ -316,48 +313,6 @@ an executable without overwriting an existing file. Copy its printed manifest
 pins and retain `all-smi-provenance.json`. The P1 lane independently verifies
 these inputs again; no source rebuild or byte-equality rebuild is required.
 CPU fixture results are not NVIDIA or release-certification evidence.
-
-### W: external platform wrapper and manual sign-off
-
-W is a two-step runner. The Metrum Bench platform team owns the wrapper run and
-its **external, manual** sign-off; a missing sign-off cannot pass the case.
-Freeze a real wrapper executable's path, SHA256 and version as `lanes.W.wrapper`.
-The manifest also supplies `wrapper_args`, `strict_args`, and `safety_args` as
-argument arrays (never shell text). `wrapper_args` must contain each standalone
-placeholder `{candidate}`, `{url}`, `{prompt}`, `{cli_log}`, `{wrapper_log}`,
-`{max_tokens}`, `{count}`, and `{model}`; include forwarded `--streaming` and
-`--extra-body-json` with `{"chat_template_kwargs":{"enable_thinking":true}}`.
-The strict and safety arrays must respectively forward
-`--strict-reasoning-truncation` and `--ci-safety`. The team must configure these
-arrays for its actual wrapper interface, not a fixture or mock. The wrapper must
-run the pinned candidate, emit its unmodified CLI JSONL at `{cli_log}`, and
-export a JSON object at `{wrapper_log}` containing `cli_argv`, `cli_exit_code`,
-`requests`, and `summary`. Each wrapper request has `seq`, the v1.8.0 fields
-`ttft_s`, `ttft_visible_answer_s`, `ttft_source`, `outcome`,
-`answer_completed`, `usage_missing`, and a nonempty `warning` for truncation.
-The wrapper summary exposes `attempted`, `answered_requests`, `successes`, `errors`,
-`usage_missing_count`, and `reasoning_truncated`. These are checked against the
-same actual CLI requests and a real proxy trace; strict and CI-safety truncation
-must fail the CLI and wrapper. The run uses separate adequate and low-cap cells.
-
-Collect with `lane-w.sh` using the common lane arguments and an offline model
-cache. Successful collection is not a PASS; it prints the collection SHA256
-and waits for the team. After server cleanup, the platform team reviews the raw
-private evidence and supplies a JSON sign-off file with `team` equal to
-`Metrum Bench platform`, `approved: true`, `signer`, `signed_utc`,
-`evidence_link`, `candidate_sha`, `wrapper_sha256`, `collection_sha256`,
-`cleanup_sha256` and `server_log_sha256`. Hash the corresponding retained files;
-these values bind the approval to this particular run. Finalize with:
-
-```sh
-bash scripts/validation/cert/lane-w.sh --finalize --out W_OUTPUT --signoff PLATFORM_SIGNOFF.json
-```
-
-This checks the hashes, cleanup and field contract again before writing the case
-record; without the file there is no PASS. The sign-off is external/manual: its
-claimed signer and approval must be authenticated by the independent reviewer;
-this offline JSON format does not cryptographically establish identity. Raw
-traces, wrapper output and sign-off evidence remain private.
 
 For release evidence, generate and freeze the selection described in
 [the release policy](../../../docs/RELEASE_CERTIFICATION.md). `CONTRIBUTING.md`

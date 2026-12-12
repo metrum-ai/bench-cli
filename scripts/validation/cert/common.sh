@@ -15,7 +15,6 @@ cert_parse() {
     for case_id in "${CERT_CASES[@]:-}"; do
       [[ "$case_id" != "$CERT_CASE_ID" ]] || found=1
     done
-    [[ "$CERT_LANE" != W || "$CERT_CASE_ID" != BC-INTEG-001 ]] || found=1
     ((found == 1)) || { echo 'selected case does not belong to this lane' >&2; return 2; }
     CERT_CASES=("$CERT_CASE_ID")
   fi
@@ -260,11 +259,6 @@ cert_on_exit() {
         echo 'performance container owner mismatch; refusing removal' >&2
       fi
     fi
-  fi
-  # W collects first; external platform sign-off is a separate manual step.
-  # A successful cleanup marker is needed before finalization can publish PASS.
-  if [[ "${CERT_LANE:-}" == W && $rc == 0 ]]; then
-    printf '{"cleanup":"verified"}\n' > "$CERT_OUT/evidence/cleanup-verified.json" || rc=1
   fi
   # Performance records are provisional until both exporter and nested server
   # cleanup have been checked. A killed shell cannot publish a passing record.

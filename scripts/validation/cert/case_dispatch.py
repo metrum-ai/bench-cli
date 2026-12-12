@@ -29,7 +29,6 @@ RUNNERS = {
     "d_default_runner.py": {"BC-REASON-006"},
     "comp_reference_runner.py": {"BC-COMP-002"},
     "v_runner.py": {"BC-REASON-005"},
-    "w_runner.py": {"BC-INTEG-001"},
     "perf_all_smi.py": {"BC-PERF-001", "BC-TELEM-001"},
     "perf_p1_runner.py": {"BC-PERF-001", "BC-TELEM-001"},
     "perf_p2_runner.py": {"BC-PERF-002"},

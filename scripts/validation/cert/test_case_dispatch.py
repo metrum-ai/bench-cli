@@ -17,9 +17,7 @@ class CaseDispatchTests(unittest.TestCase):
         for name, cases in case_dispatch.RUNNERS.items():
             if name in ("perf_all_smi.py", "live_modality_runner.py"):
                 continue  # collector/helper with caller-supplied case identities
-            # W collection deliberately cannot publish an externally signed result.
-            source = "w_finalize.py" if name == "w_runner.py" else name
-            values = {node.value for node in ast.walk(ast.parse((root / source).read_text()))
+            values = {node.value for node in ast.walk(ast.parse((root / name).read_text()))
                       if isinstance(node, ast.Constant) and isinstance(node.value, str)}
             self.assertTrue(cases <= values, (name, cases - values))
 
