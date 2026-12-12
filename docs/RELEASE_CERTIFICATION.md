@@ -187,3 +187,17 @@ comparison. There is no monthly full GPU schedule. These are agent-operated task
 not GPU jobs or cloud credentials in Actions. The GPU lane runners are implemented
 and CPU-tested, but those checks do not establish GPU evidence or release
 certification.
+
+## Live-lane SUT inventory
+
+Launch L1 through L4 with the frozen case launcher on the serving host. The
+freeze records the workflow-built umbrella CLI as the SUT generator. Supply
+runtime metadata and any missing hardware facts in an optional lane
+`sut_overlay` file pin (`path` and `sha256`). The overlay cannot replace
+observed fields or assign provenance. Model identity comes from the lane.
+
+Before starting the server, the launcher runs `sut init --probe` and exercises
+`--sut --require-sut` on the candidate and baseline LLM binaries against a
+loopback CPU fixture. Setup failures retain the parser error in the attempt.
+The measured record retains `evidence/sut.json` and its SHA-256 in
+`input_hashes.sut`.

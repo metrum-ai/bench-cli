@@ -137,17 +137,19 @@ def freeze(args):
                 "candidate_sha": selection["candidate_sha"], "candidate": matching[0],
                 "tokenizer_validation": validation, "measured_binaries": measured,
                 "build_receipt": pin(args.build_receipt), "lane_manifest": pin(args.lane_manifest),
-                "sut": pin(args.sut),
+                "lane": lane, "baseline": pin(args.baseline),
                 "tokenizer": {**pin(args.tokenizer), "revision": args.tokenizer_revision}, "all_smi": pin(args.all_smi),
                 "inputs": [pin(path) for path in sorted(inputs)],
                 "cases": {args.case: {"launcher": pin(command[0]), "command": command, "out": str(args.run_out.resolve())}}}
+    if lane in ("L1", "L2", "L3", "L4"):
+        registry = json.loads(args.build_receipt.read_text())["builds"]["measured"]["binaries"]
+        manifest["sut_generator"] = registry["metrum-ai-bench-cli"]
     if variant is not None:
         manifest['feature_variant_tokenizer'] = variant
     if generated:
-        manifest.update(generated_inputs=generated, lane=lane, baseline=pin(args.baseline))
+        manifest['generated_inputs'] = generated
     if lane == 'L1':
         import derived_inputs
-        manifest.update(lane=lane, baseline=pin(args.baseline))
         manifest['derived_inputs'] = derived_inputs.declaration(manifest)
     case_launcher.preflight(manifest)
     with args.out.open("x", encoding="utf-8") as stream:
@@ -158,7 +160,7 @@ def freeze(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("selection", "catalog", "lane-manifest", "candidate", "baseline", "sut", "tokenizer", "all-smi", "build-receipt", "out", "run-out"):
+    for name in ("selection", "catalog", "lane-manifest", "candidate", "baseline", "tokenizer", "all-smi", "build-receipt", "out", "run-out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--case", required=True)
     parser.add_argument("--tokenizer-revision", required=True)

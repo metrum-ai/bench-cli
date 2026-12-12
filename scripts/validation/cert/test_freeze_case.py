@@ -34,7 +34,7 @@ class FreezeCaseTests(unittest.TestCase):
             lane.write_text(json.dumps({'candidate_sha': 'a' * 40, 'candidate_binary_sha256': digest(binary),
                                        'baseline_binary_sha256': digest(binary), 'lanes': {'G4': config}}))
             args = SimpleNamespace(build_receipt=Path(fixture['build_receipt']['path']), selection=selection, catalog=catalog,
-                case='BC-GPU-010', lane_manifest=lane, candidate=binary, baseline=binary, sut=sut, tokenizer=binary,
+                case='BC-GPU-010', lane_manifest=lane, candidate=binary, baseline=binary, tokenizer=binary,
                 tokenizer_revision='b' * 40, all_smi=binary, input=[], command_json=None,
                 out=root / 'frozen.json', run_out=root / 'run')
             with patch.object(freeze_case.manifest_tool, 'load_manifest', return_value=({}, config)), patch('tokenizer_probe.probe'):
@@ -70,13 +70,15 @@ class FreezeCaseTests(unittest.TestCase):
             probe.start()
             self.addCleanup(probe.stop)
             args = SimpleNamespace(build_receipt=Path(fixture['build_receipt']['path']), selection=selection, catalog=catalog, case="BC-GPU-001", lane_manifest=lane,
-                candidate=binary, baseline=binary, sut=sut, tokenizer=binary, tokenizer_revision="b" * 40,
+                candidate=binary, baseline=binary, tokenizer=binary, tokenizer_revision="b" * 40,
                 all_smi=binary, input=[], command_json=None, out=root / "frozen.json", run_out=root / "run")
             with patch.object(freeze_case.manifest_tool, "load_manifest", return_value=({}, {"revision": "b" * 40})) as validation:
                 frozen = freeze_case.freeze(args)
                 validation.assert_called_once()
                 self.assertIn("--out", frozen["cases"][args.case]["command"])
                 self.assertGreater(len(frozen["inputs"]), 10)
+                self.assertNotIn("sut", frozen)
+                self.assertNotIn(str(sut), {item["path"] for item in frozen["inputs"]})
                 with self.assertRaises(FileExistsError):
                     freeze_case.freeze(args)
                 args.tokenizer_revision = "c" * 40

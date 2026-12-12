@@ -11,7 +11,7 @@ fi
 CERT_CASES=(BC-LIVE-001)
 cert_parse L1 "$@"
 CERT_PROMPT="$(cert_manifest prompt_default)"
-CERT_SUT="$(cert_manifest sut_path)"
+: "${CERT_SUT:?launch this lane through the frozen case launcher}"
 CERT_OWNER="$(cert_manifest owner)"
 CERT_EVIDENCE_LINK="$(cert_manifest evidence_link)"
 cert_start_server

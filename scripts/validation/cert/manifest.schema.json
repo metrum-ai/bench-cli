@@ -55,7 +55,8 @@
           }},
           "reference_order": {"$ref": "#/$defs/pinnedFile"},
           "comparison_cap": {"type": "integer", "minimum": 1},
-          "sut": {"$ref": "#/$defs/pinnedFile"},
+          "sut": false,
+          "sut_overlay": {"$ref": "#/$defs/pinnedFile"},
           "server_flags": {"type": "array", "items": {"type": "string", "minLength": 1}},
           "prompt_sets": {
             "type": "object",

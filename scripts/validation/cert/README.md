@@ -52,7 +52,7 @@ missing clocks remain null. Per-case launch validation appends record validation
 Never substitute runner start/end for actual first/last request times.
 
 `case_launcher.py --manifest FROZEN.json --preflight` checks Python, the frozen
-candidate executable, SUT system/GPU memory and `host_os`, tokenizer revision
+candidate executable, applicable SUT generator, tokenizer revision
 and content pin, all-smi executable pin, every input pin and each launcher pin.
 Tokenizer validation probes the separately pinned **validation-only build**
 against a one-request loopback CPU fixture with no server usage, never the
@@ -80,7 +80,7 @@ Every cell must pass unchanged criteria; no waiver, N/A or skipped fallback is
 accepted. Each cell writes a build proof before invocation and an exit outcome
 afterward. The launcher replays the original checks from raw data/trace, verifies
 command/build/proof identity and rejects partial or changed results.
-Other fields include `sut`, `all_smi`, `tokenizer` pins
+Other fields include `all_smi` and `tokenizer` pins
 (`path`, `sha256`, plus tokenizer `revision`); an optional `inputs` list of pins;
 and `cases`, mapping selected IDs to a pinned `launcher`, a fresh `out`
 directory and literal `command` argv containing that exact `--out` value.
@@ -183,7 +183,7 @@ compiler fixtures in unit tests are not actual workflow or case evidence.
 
 `freeze_case.py --build-receipt NEW_DIR/builds.json` creates an exclusive
 (never overwritten) single-case manifest from that receipt, selector output,
-catalog, validated lane manifest, candidate/baseline binaries, SUT, tokenizer
+catalog, validated lane manifest, candidate/baseline binaries, tokenizer
 pin and all-smi pin. It verifies the existing lane
 contract offline, freezes every nested lane input pin and all transitive harness
 source files, then runs the per-case offline preflight. Additional data files
@@ -235,9 +235,7 @@ and use an exclusive server and a fresh output directory for each attempt:
 
 ```sh
 export CUDA_VISIBLE_DEVICES=0
-bash scripts/validation/cert/lane-l1.sh --manifest /path/frozen.json \
-  --candidate /path/candidate/metrum-ai-bench-cli-llm \
-  --baseline /path/previous/metrum-ai-bench-cli-llm --out /private/attempt
+python3 scripts/validation/cert/case_launcher.py --manifest /path/frozen-case.json --case BC-LIVE-001
 ```
 
 `--plan` prints a lane's assigned cases without running a server. The D
@@ -245,7 +243,7 @@ field-reported configuration and the reference comparison use separate
 invocations (`lane-d.sh` and `lane-comp002.sh`); the former records only
 BC-REASON-006, so BC-COMP-002 remains missing until its own invocation. GPU 003, 010, 011, 013, the r3 runner for 015, REASON-005, and LIVE-002–004
 have CPU-only development coverage, not GPU verification. L2–L4 require a
-clean checkout matching the candidate SHA, a pinned modality binary and SUT,
+clean checkout matching the candidate SHA, a pinned modality binary and host-generated SUT,
 fixture hashes, and a prepared offline hub cache. They launch an owned,
 loopback-only container and fail closed on cleanup. V pins a thinking-capable VLM,
 compatible parser, VLM binary, image and prompt. G1 pins a tool-use prompt set and requires the
@@ -389,3 +387,17 @@ candidate identity and evidence-file presence, but cannot authenticate
 approvers, verify that assertions were executed, or discover unprovided
 history. Review raw evidence and redact outputs before publication; the utility
 does not identify confidential text.
+
+## Live-lane SUT inventory
+
+Launch L1 through L4 with the frozen case launcher on the serving host. The
+freeze records the workflow-built umbrella CLI as the SUT generator. Supply
+runtime metadata and any missing hardware facts in an optional lane
+`sut_overlay` file pin (`path` and `sha256`). The overlay cannot replace
+observed fields or assign provenance. Model identity comes from the lane.
+
+Before starting the server, the launcher runs `sut init --probe` and exercises
+`--sut --require-sut` on the candidate and baseline LLM binaries against a
+loopback CPU fixture. Setup failures retain the parser error in the attempt.
+The measured record retains `evidence/sut.json` and its SHA-256 in
+`input_hashes.sut`.

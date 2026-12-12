@@ -28,9 +28,10 @@ class FreezeGeneratedTests(unittest.TestCase):
             return path
         self.binary = file('shipped', '#!/bin/sh\n# SYNTHETIC SHIPPED\nexit 0\n')
         self.generator = file('prompts', '#!/bin/sh\n# SYNTHETIC CPU GENERATOR\nexit 0\n')
-        for path in (self.binary, self.generator): path.chmod(0o755)
+        umbrella = file('umbrella', '#!/bin/sh\n# SYNTHETIC UMBRELLA\nexit 0\n')
+        for path in (self.binary, self.generator, umbrella): path.chmod(0o755)
         fixture = bind({'candidate_sha': 'a' * 40, 'candidate': {'path': str(self.binary), 'sha256': digest(self.binary)}},
-                       self.root, additional={'metrum-ai-bench-cli-prompts': self.generator})
+                       self.root, additional={'metrum-ai-bench-cli-prompts': self.generator, 'metrum-ai-bench-cli': umbrella})
         registry = json.loads(Path(fixture['build_receipt']['path']).read_text())['builds']['measured']['binaries']
         tokenizer = file('tokenizer.json', '{"SYNTHETIC":true}')
         recipe = {'id': 'prompts', 'kind': generated.KIND, 'generator': registry['metrum-ai-bench-cli-prompts'],
@@ -180,7 +181,7 @@ class FreezeGeneratedTests(unittest.TestCase):
         self.args.sut.write_text(json.dumps(sut))
         lane = json.loads(self.args.lane_manifest.read_text())
         cfg = lane['lanes']['G4']
-        cfg.update(prompt_sets={'default': recipe['dataset']}, sut=runtime_inputs.pin(self.args.sut),
+        cfg.update(prompt_sets={'default': recipe['dataset']}, sut_overlay=runtime_inputs.pin(self.args.sut),
                    prompt_binary=registry['metrum-ai-bench-cli-prompts'])
         lane['lanes'] = {'L1': cfg}
         self.args.case = 'BC-LIVE-001'
@@ -194,6 +195,9 @@ class FreezeGeneratedTests(unittest.TestCase):
         self.args.lane_manifest.write_text(json.dumps(lane))
         frozen = freeze_case.freeze(self.args)
         self.assertEqual(generated.preflight_label(frozen), 'STRUCTURAL-PREFLIGHT-OK')
+        self.assertEqual(frozen['sut_generator'], registry['metrum-ai-bench-cli'])
+        self.assertIn(runtime_inputs.pin(self.args.sut), frozen['inputs'])
+        self.assertNotIn('sut', frozen)
         self.assertEqual(frozen['derived_inputs']['contract']['seed'], 7)
         self.assertEqual(frozen['derived_inputs']['contract']['config'], {'count': 16, 'profile': 'chat-short'})
         self.assertEqual(frozen['derived_inputs']['contract']['template'], recipe['template'])

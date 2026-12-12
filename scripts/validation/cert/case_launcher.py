@@ -46,13 +46,14 @@ def preflight(manifest):
         import derived_inputs
         derived_inputs.validate(manifest)
     subprocess.run([str(binary), "--version"], check=True, capture_output=True, timeout=30)
-    sut_path = pinned(manifest["sut"])
-    sut = json.loads(sut_path.read_text())
-    if not isinstance(sut.get("host_os"), str) or not sut["host_os"].strip():
-        raise ValueError("SUT host_os is required")
-    for memory in (sut.get("memory_gb"), sut.get("gpu", {}).get("memory_gb")):
-        if type(memory) is not int or memory <= 0:
-            raise ValueError("SUT system and GPU memory_gb must be positive integers")
+    if "sut" in manifest:
+        raise ValueError("operator-written SUT files are unsupported")
+    if manifest.get("lane") in ("L1", "L2", "L3", "L4"):
+        registry = json.loads(pinned(manifest["build_receipt"]).read_text())["builds"]["measured"]["binaries"]
+        if manifest.get("sut_generator") != registry.get("metrum-ai-bench-cli") or not manifest.get("sut_generator"):
+            raise ValueError("missing or incorrect frozen SUT generator")
+        pinned(manifest["sut_generator"], True)
+        pinned(manifest["baseline"], True)
     tokenizer = manifest["tokenizer"]
     if not re.fullmatch(r"[a-f0-9]{40}", tokenizer.get("revision", "")):
         raise ValueError("tokenizer revision must be pinned")
@@ -83,6 +84,57 @@ def preflight(manifest):
         import gpu010_builds
         gpu010_builds.bindings(manifest)
     return list(cases)
+
+
+def prepare_sut(manifest, lifecycle):
+    from manifest_tool import unique_object
+    from tokenizer_probe import fixture_run
+
+    path = lifecycle / "sut.json"
+    generator = pinned(manifest["sut_generator"], True)
+    generated = subprocess.run([str(generator), "sut", "init", "--probe", "--output", str(path)],
+                               text=True, capture_output=True, timeout=30)
+    if generated.returncode:
+        raise ValueError(f"SUT generator failed: {generated.stderr.strip()}")
+    sut = json.loads(path.read_text(), object_pairs_hook=unique_object)
+    config = json.loads(pinned(manifest["lane_manifest"]).read_text())["lanes"][manifest["lane"]]
+    overlay = {}
+    if "sut_overlay" in config:
+        overlay = json.loads(pinned(config["sut_overlay"]).read_text(), object_pairs_hook=unique_object)
+    if not isinstance(overlay, dict) or {"field_provenance", "provenance"} & overlay.keys():
+        raise ValueError("invalid SUT overlay or reserved provenance field")
+    provenance = sut.setdefault("field_provenance", {})
+    for key, value in overlay.items():
+        if provenance.get(key) == "observed":
+            raise ValueError(f"SUT overlay attempts to replace observed field {key}")
+        if isinstance(value, dict) and isinstance(sut.get(key), dict):
+            sut[key].update(value)
+        else:
+            sut[key] = value
+        provenance[key] = "declared"
+    model = sut.get("model")
+    if not isinstance(model, dict):
+        raise ValueError("SUT model must be an object")
+    model_pin = {"id": config["model"], "revision": config["revision"]}
+    if any(k in overlay.get("model", {}) and model[k] != v for k, v in model_pin.items()):
+        raise ValueError("SUT model or revision does not match the server")
+    model.update(model_pin)
+    provenance["model"] = "declared"
+    path.write_text(json.dumps(sut, indent=2, allow_nan=False) + "\n")
+    for role in ("candidate", "baseline"):
+        try:
+            rows = fixture_run(pinned(manifest[role], True), ["--sut", str(path), "--require-sut"])
+            if not any("summary.v" in row.get("schema_version", "") and row.get("sut")
+                       for row in map(json.loads, rows.splitlines())):
+                raise ValueError("fixture summary missing SUT")
+        except ValueError as exc:
+            raise ValueError(f"{role} SUT setup failed: {exc}") from exc
+    if not isinstance(sut.get("host_os"), str) or not sut["host_os"].strip():
+        raise ValueError("SUT host_os is required")
+    for memory in (sut.get("memory_gb"), (sut.get("gpu") or {}).get("memory_gb")):
+        if type(memory) is not int or memory <= 0:
+            raise ValueError("SUT system and GPU memory_gb must be positive integers")
+    return path
 
 
 def run_case(manifest_path, manifest, case):
@@ -116,6 +168,11 @@ def run_case(manifest_path, manifest, case):
             preflight(manifest)  # Verify actual bytes and all original concrete criteria.
             entry = manifest['cases'][case]
             environment['CERT_INPUT_MANIFEST'] = str(Path(manifest_path).resolve())
+        environment.pop("CERT_SUT", None)
+        environment.pop("CERT_SUT_SHA256", None)
+        if "sut_generator" in manifest:
+            sut_path = prepare_sut(manifest, lifecycle)
+            environment.update(CERT_SUT=str(sut_path), CERT_SUT_SHA256=digest(sut_path))
         if 'derived_inputs' not in manifest:
             phase(lifecycle, case, 'inputs-ready')  # L1's internal boundary emits this later.
         process = subprocess.Popen(entry["command"], env=environment, start_new_session=True)
