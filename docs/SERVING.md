@@ -59,6 +59,64 @@ The ASR and ImageGen guides have their own examples:
 
 LLM prompts come from Hugging Face [`metrum-ai/prompt-library`](https://huggingface.co/datasets/metrum-ai/prompt-library) through `metrum-ai-bench-cli-prompts` (defaults: config `sample`, profile `chat-short`); see [PROMPT_LIBRARY.md](PROMPT_LIBRARY.md). VLM, ASR, and ImageGen use the fixtures in `test-data/`.
 
+## Native release certification servers
+
+On Linux x86_64, use `cargo xtask serve` with `--mode native` and a frozen
+`--native-config` file. The file identifies the engine, its package version,
+the managed CPython version, and the committed requirements lock by path and
+SHA-256. Pass the frozen model commit with `--model-revision`. Use
+`--native-args-json` to preserve individual engine flags, including values
+that contain spaces. Use the same `--native-state-dir`, `--port`, and
+randomly generated 32-character hexadecimal `--cert-owner` for subsequent
+operations.
+
+Native mode requires glibc 2.36 or newer and a kernel and container policy
+that permit libc's `pidfd_open` and `pidfd_send_signal`. Use Ubuntu 24.04
+for native serving, or Docker mode on Ubuntu 22.04 (glibc 2.35).
+Before installing the native environment, the harness compiles and runs a
+small process-handle probe and records admission in the private state directory.
+Status polling and teardown of an existing server can run after the compiler is removed.
+Provide a C compiler at `/usr/bin/cc` and libc
+development headers, the pinned uv 0.13.10 executable on the system path,
+Bash, GNU tar, Perl, flock, sha256sum, the GPU driver, disk space for the wheels
+and model, and access to PyPI and the managed CPython download. Native
+certification lanes also use jq. Setup installs managed CPython in private state and creates an isolated venv.
+It installs binary distributions with `--require-hashes` and checks the
+installed package inventory against the lock before starting the server.
+The controller authenticates the uv executable before use, verifies the managed
+interpreter tree, verifies wheel-owned files, and checks the executables on
+the venv’s search path.
+The launch environment restricts exported variables, selects the venv for
+workers, and requires `/etc/ld.so.preload` to be absent. Each native server
+generation gets a fresh home and private FlashInfer, Triton, TorchInductor,
+and vLLM caches under private native state. Once workers and the listener
+have stopped, cleanup records SHA-256 hashes of regular JIT cache files in
+`native-cleanup.json` and removes the owned home. Comparison clients retain
+their hashes in `comp-candidate-jit.json` and `comp-reference-jit.json`.
+Older ownership records do not identify a private home, so directories
+left by those runs require operator cleanup. The launcher sets `CUDA_HOME` to the wheel-installed
+toolkit in the venv, selects its `nvcc` for FlashInfer, and records the
+resolved compiler path in `native-server.log`. A configured Hugging Face
+hub cache can still supply pinned model weights for offline runs.
+
+Each generation writes its interpreter path, executable and tree hashes, uv
+identity, wheel RECORD digest, lock SHA-256, and observed engine version to `native-provenance.json`. Keep that file with its
+ownership and cleanup receipts. The [certification runbook](../scripts/validation/cert/README.md#native-serving)
+describes the lane declaration and evidence layout.
+
+`start` launches a child subreaper in a dedicated process group. A delegated
+cgroup v2 subtree, when available, provides additional containment. Readiness
+requires an owned listening socket and a successful models request. The state
+directory retains the engine identity, process ownership record and server log.
+`stop` terminates owned workers and checks for remaining processes and
+listeners. Workers have 30 seconds to handle SIGTERM before escalation. The
+cleanup receipt lists the signal methods used. A pidfd binds the signal to
+the original process. The controller rechecks ownership before signaling through
+the handle. If the required pidfd operations fail, cleanup reports the failure.
+The receipt also records the tracking scope. With `session-and-subreaper-only`,
+a detached worker can escape observation if the subreaper dies before it.
+`verify` repeats the process and port checks using the retained cleanup receipt.
+
 ## Pitfalls specific to this CLI
 
 - **Thinking models** (Qwen3, Qwen3.8) emit reasoning tokens before visible text. Read [REASONING_MODELS.md](REASONING_MODELS.md) before choosing `--max-tokens`, and set `chat_template_kwargs` explicitly so the choice is recorded.

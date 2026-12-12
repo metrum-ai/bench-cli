@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Certification now includes `scripts/validation/perf/runner.sh` in the frozen inputs for every lane. Docker freeze hashes will change the next time a manifest is generated.
+
+- Add native certification serving with managed CPython, a fresh virtual environment, and a committed hash lock for engine wheels and dependencies. Each server generation verifies the interpreter tree and installed wheel files, uses a private JIT cache and locked CUDA compiler, and records its engine identity, process ownership and cleanup method. Native serving is available through the certification lanes and `cargo xtask serve` on Linux x86_64 with glibc 2.36 or newer and working libc pidfd operations. Startup checks these capabilities before installing the environment. Docker mode remains available on Ubuntu 22.04.
+
 - Live certification lanes now generate a SUT on the serving host and validate it with both frozen releases before measurement.
 - Account for every milestone issue before candidate freeze. Closed issues need selected pre-tag coverage or reviewed exemptions. Open issues require reviewed deferral. Engine and runtime features require a live-server case.
 

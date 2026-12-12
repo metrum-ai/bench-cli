@@ -48,6 +48,50 @@ class FreezeCaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     freeze_case.case_launcher.preflight(frozen)
 
+    def test_freeze_records_committed_lock_and_managed_interpreter(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            import native_binding
+            lock = native_binding.LOCKS / "vllm-0.30.0-cp312-linux-x86_64.txt"
+            binary = root / "candidate"
+            binary.write_text("#!/bin/sh\nexit 0\n")
+            binary.chmod(0o755)
+            pin = freeze_case.pin(binary)
+            fixture = bind({"candidate_sha": "a" * 40, "candidate": pin}, root)
+            config = {"mode": "native", "model": "Qwen/Qwen3-8B", "revision": "b" * 40,
+                      "port": 8000, "proxy_port": 8001, "owner": "fixture", "evidence_link": "fixture",
+                      "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"],
+                      "prompt_sets": {"default": pin},
+                      "native": {"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
+                                 "lock": freeze_case.pin(lock)}}
+            case = "BC-GPU-001"
+            catalog = root / "catalog.csv"
+            catalog.write_text(f"ID,Tier,Parallel group\n{case},RC-GPU,G1\n")
+            selection = root / "selection.json"
+            selection.write_text(json.dumps({"candidate_sha": "a" * 40, "catalog_sha256": digest(catalog),
+                                             "selected": {case: ["core"]}}))
+            lane = root / "lane.json"
+            lane.write_text(json.dumps({"candidate_sha": "a" * 40, "candidate_binary_sha256": pin["sha256"],
+                                        "baseline_binary_sha256": pin["sha256"], "lanes": {"G1": config}}))
+            sut = root / "sut.json"
+            sut.write_text(json.dumps({"host_os": "Linux", "memory_gb": 128, "gpu": {"memory_gb": 48}}))
+            args = SimpleNamespace(build_receipt=Path(fixture["build_receipt"]["path"]), selection=selection,
+                                   catalog=catalog, case=case, lane_manifest=lane, candidate=binary, baseline=binary,
+                                   sut=sut, tokenizer=binary, tokenizer_revision="b" * 40, all_smi=binary, input=[],
+                                   command_json=None, out=root / "frozen.json", run_out=root / "run")
+            with patch("tokenizer_probe.probe"):
+                manifest = freeze_case.freeze(args)
+            self.assertIn(config["native"]["lock"], manifest["inputs"])
+            self.assertIn(freeze_case.pin(lock.parent / "cpython-3.12.12-linux-x86_64.sha256"), manifest["inputs"])
+            self.assertIn(freeze_case.pin(lock.parent / "native-tools-linux-x86_64.sha256"), manifest["inputs"])
+            binding = manifest["native_runtime"]
+            self.assertEqual(binding["lock_sha256"], digest(lock))
+            self.assertEqual(binding["version"], "0.30.0")
+            self.assertEqual(len(binding["interpreter_sha256"]), 64)
+            manifest["native_runtime"] = {**binding, "version": "incorrect"}
+            with self.assertRaisesRegex(ValueError, "differs from the frozen lane"):
+                freeze_case.case_launcher.preflight(manifest)
+
     def test_freeze_and_complete_set_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

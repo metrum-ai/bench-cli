@@ -13,9 +13,13 @@ import hashlib
 import http.client
 import json
 import threading
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.append(str(Path(__file__).resolve().parent))
 
 import fault_transform
 import sse_reorder

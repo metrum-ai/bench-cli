@@ -43,7 +43,12 @@ def _send_times(rows):
 def point(meta, data, trace, binary_sha):
     if not re.fullmatch(r"[0-9a-f]{64}", binary_sha) or meta.get("binary_sha256") != binary_sha or meta.get("thinking") is not False or meta.get("temperature") != 0 or meta.get("seed") != 42 or meta.get("warmup_seconds") != 30 or meta.get("measure_seconds") != 180:
         raise ValueError("run settings or executable pin differ from frozen grid")
-    if meta.get("model") != "Qwen/Qwen3-8B" or not re.fullmatch(r"[0-9a-f]{40}", str(meta.get("model_revision", ""))) or not re.search(r"@sha256:[0-9a-f]{64}$", str(meta.get("image", ""))) or not re.fullmatch(r"[0-9a-f]{64}", str(meta.get("prompt_sha256", ""))):
+    if "native_runtime" in meta:
+        from native_binding import check_binding
+        check_binding(meta["native_runtime"])
+    elif not re.search(r"@sha256:[0-9a-f]{64}$", str(meta.get("image", ""))):
+        raise ValueError("server image pin missing")
+    if meta.get("model") != "Qwen/Qwen3-8B" or not re.fullmatch(r"[0-9a-f]{40}", str(meta.get("model_revision", ""))) or not re.fullmatch(r"[0-9a-f]{64}", str(meta.get("prompt_sha256", ""))):
         raise ValueError("model, server, revision or prompt pin missing")
     if meta.get("max_tokens") != {"W1": 128, "W2": 512}.get(meta.get("workload")):
         raise ValueError("workload output cap does not match frozen grid")
@@ -106,6 +111,8 @@ def compare(base_root, candidate_root, base_sha, candidate_sha, noise):
             b = candidate_root / workload / f"c{concurrency}"
             ma = json.loads((a / "point.json").read_text(encoding="utf-8"))
             mb = json.loads((b / "point.json").read_text(encoding="utf-8"))
+            if ma.get("native_runtime") != mb.get("native_runtime"):
+                raise ValueError("native runtime differs between baseline and candidate")
             if any(ma.get(field) is None or ma.get(field) != mb.get(field) for field in MATCHING_META):
                 raise ValueError("baseline and candidate settings, model, image or dataset pins differ")
             if ma["workload"] != workload or ma["concurrency"] != concurrency:

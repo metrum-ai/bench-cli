@@ -114,6 +114,7 @@ def enrich(root, record):
     for name in ("CERT_CANDIDATE", "CERT_BASELINE"):
         if os.environ.get(name):
             capture(name, os.environ[name])
+    selected = None
     if os.environ.get("CERT_MANIFEST"):
         lane_manifest = load("CERT_MANIFEST", os.environ["CERT_MANIFEST"])
         lane = os.environ.get("CERT_LANE")
@@ -124,9 +125,37 @@ def enrich(root, record):
             nested_pins(selected, "lane." + lane)
         else:
             nested_pins(lane_manifest, "lane")
+    native_case = isinstance(selected, dict) and selected.get('mode') == 'native'
+    if native_case and not os.environ.get("CERT_INPUT_MANIFEST"):
+        integrity_errors.append("native execution requires a frozen case manifest")
     if os.environ.get("CERT_INPUT_MANIFEST"):
         manifest = load("execution_manifest", os.environ["CERT_INPUT_MANIFEST"])
         if manifest is not None:
+            if native_case or 'native_runtime' in manifest:
+                try:
+                    from native_binding import freeze_runtime
+                    path = manifest.get('parent_structural_manifest', {}).get('path', os.environ['CERT_INPUT_MANIFEST'])
+                    frozen = Path(path).read_bytes()
+                    binding = freeze_runtime(selected['native'])
+                    if manifest.get('native_runtime') != binding or json.loads(frozen).get('native_runtime') != binding:
+                        raise ValueError('execution manifest changed frozen native runtime')
+                    retained = root / 'evidence/native-freeze.json'
+                    retained.parent.mkdir(parents=True, exist_ok=True)
+                    if not retained.resolve().is_relative_to(root) or retained.is_symlink():
+                        raise ValueError('unsafe retained native freeze path')
+                    try:
+                        with retained.open('xb') as stream:
+                            stream.write(frozen)
+                    except FileExistsError:
+                        if retained.read_bytes() != frozen:
+                            raise ValueError('retained native freeze differs from execution input')
+                    inputs['native_lock'] = binding['lock_sha256']
+                    inputs['native_freeze'] = digest(retained)
+                    key = 'evidence/native-freeze.json'
+                    output[key] = inputs['native_freeze']
+                    record = {**record, 'evidence_paths': list(dict.fromkeys([*record['evidence_paths'], key]))}
+                except (OSError, TypeError, KeyError, ValueError) as exc:
+                    integrity_errors.append(f'native runtime freeze: {exc}')
             if manifest.get("candidate_sha") != record["candidate_sha"]:
                 integrity_errors.append("execution manifest candidate mismatch")
             if os.environ.get("CERT_CASE_ID") != record["ID"]:
@@ -205,6 +234,12 @@ def report_rows(root):
         if record["result"] == "PASS":
             from validate_results import check_record
             check_record(record, record["candidate_sha"], Path(root), dt.datetime.now(dt.timezone.utc))
+            if "native_servers" in record.get("versions", {}):
+                from result_writer import with_native_receipts
+                verified = with_native_receipts(Path(root), record)
+                if (record["versions"] != verified["versions"]
+                        or set(record["evidence_paths"]) != set(verified["evidence_paths"])):
+                    raise ValueError("native server evidence differs from verified receipts")
         for name, expected in record.get("output_hashes", {}).items():
             evidence = (Path(root) / name).resolve()
             if not evidence.is_relative_to(Path(root).resolve()) or digest(evidence) != expected:

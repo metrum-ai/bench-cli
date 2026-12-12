@@ -389,6 +389,58 @@ approvers, verify that assertions were executed, or discover unprovided
 history. Review raw evidence and redact outputs before publication; the utility
 does not identify confidential text.
 
+## Native serving
+
+Set `mode` to `native` in the chosen lane of the frozen server manifest.
+The default is `docker`. Both modes use the catalog model, model revision,
+prompt hashes, serving flags, isolation requirements and benchmark criteria.
+
+The native declaration identifies the engine and its package version, the
+managed CPython patch version, and a file pin for the committed wheel lock.
+For example, a vLLM lane uses `engine: vllm`, `version: 0.30.0` and
+`python_version: 3.12.12`. Set `lock.path` to the lock's absolute path and
+`lock.sha256` to the SHA-256 of those exact bytes. The catalog's vLLM-Omni 0.30.0 image-generation stack depends on
+`openai-whisper>=20250625`, which currently has no compatible wheel on the
+approved indices. Use Docker for L4 until the complete official wheel set is
+available and a reviewed Omni lock can be committed.
+
+For a frozen case, invoke the launcher with the managed controller. Use an
+absolute, private controller state directory. For example:
+
+```sh
+cert_dir="$PWD/scripts/validation/cert"
+CERT_NATIVE_ROOT="$PWD/controller-state" /bin/bash -p "$cert_dir/native_python.sh" \
+  "$cert_dir/case_launcher.py" --manifest "$FREEZE" --case BC-PERF-001
+```
+
+To update the wheel lock for a new engine version, follow the
+[lock regeneration instructions](locks/README.md).
+
+The launcher installs managed CPython and creates a fresh venv per lane.
+Before reuse, the launcher verifies the managed interpreter tree, installed
+wheel RECORDs and file ownership. Each generation gets a private home and
+fresh JIT caches. FlashInfer uses the nvcc from the locked NVIDIA toolkit.
+The package installer verifies wheel hashes and dependencies. Setup checks
+the actual environment and records the interpreter path, interpreter digest,
+lock digest, verified uv version and binary digest, and installed engine version.
+Worker processes use the same venv.
+
+Run each case with the normal launcher. Each native server generation records
+its own provenance and cleanup receipt in the evidence directory. The historical
+`container-id.txt` field holds the native ownership token for native lanes.
+`server-stop.txt` lists all generations and their receipt hashes. The lane
+publishes the passing result after independently rechecking processes and ports.
+Retain these files alongside `cleanup-verified.json` for the performance barrier
+and operational cleanup review. On each retained lane bundle, run
+`python3 scripts/validation/cert/execution_evidence.py <case-output>` to
+recheck recorded file hashes and native cleanup receipts for BC-OPS-001.
+Reconcile those bundles with each allocation and ephemeral key in the ledger.
+Keep temporary wheel installations and process
+state in the private `native-state/` directory outside the evidence bundle.
+
+[Native xtask commands](../../../docs/SERVING.md) are also available for a
+single-server smoke before a full case.
+
 ## Live-lane SUT inventory
 
 Launch L1 through L4 with the frozen case launcher on the serving host. The

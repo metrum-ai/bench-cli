@@ -46,7 +46,11 @@ esac
 if [[ $PLAN -eq 1 ]]; then
   echo "perf-validation runner PLAN (no docker, no GPU, no requests)"
   echo "  model:      $MODEL @ $REV"
-  echo "  image:      $VLLM_IMAGE"
+  if [[ ${CERT_MODE:-docker} == native ]]; then
+    echo "  runtime:    locked native venv"
+  else
+    echo "  image:      $VLLM_IMAGE"
+  fi
   echo "  out-root:   $OUT"
   echo "  passes:     $PASSES"
   echo "  baseline:   $BASE_BIN $([[ -x $BASE_BIN ]] && echo "(exists)" || echo "(MISSING)")"
@@ -56,18 +60,22 @@ if [[ $PLAN -eq 1 ]]; then
        "W2=$([[ -f ${DATASETS_DIR:-/nonexistent}/W2.jsonl ]] && echo ok || echo MISSING)"
   echo "  warmup/measure: ${WARMUP}s / ${DURATION}s"
   echo "  serve:"
-  echo "    docker run -d --name <owned-unique-name> --gpus device=<selected-gpu> --ipc=host \\"
-  echo "      -p 127.0.0.1:8000:8000 \\"
-  if [[ "${PERF_OFFLINE:-0}" == 1 ]]; then
-    echo "      --pull=never -e HF_HUB_OFFLINE=1 \\"
+  if [[ ${CERT_MODE:-docker} == native ]]; then
+    echo "    cert_native_python native_lane.py start (frozen model, revision, lock and server flags)"
   else
-    echo "      <HF_TOKEN passed by environment only if present> \\"
+    echo "    docker run -d --name <owned-unique-name> --gpus device=<selected-gpu> --ipc=host \\"
+    echo "      -p 127.0.0.1:8000:8000 \\"
+    if [[ "${PERF_OFFLINE:-0}" == 1 ]]; then
+      echo "      --pull=never -e HF_HUB_OFFLINE=1 \\"
+    else
+      echo "      <HF_TOKEN passed by environment only if present> \\"
+    fi
+    echo "      -v <hub-cache>:/root/.cache/huggingface/hub \\"
+    echo "      $VLLM_IMAGE --model $MODEL --revision $REV \\"
+    echo "      --max-model-len 16384 --max-num-seqs 128 --gpu-memory-utilization 0.90 \\"
+    echo "      --default-chat-template-kwargs '{\"enable_thinking\": false}' ${EXTRA[*]:-} \\"
+    echo "      --no-enable-prefix-caching"
   fi
-  echo "      -v <hub-cache>:/root/.cache/huggingface/hub \\"
-  echo "      $VLLM_IMAGE --model $MODEL --revision $REV \\"
-  echo "      --max-model-len 16384 --max-num-seqs 128 --gpu-memory-utilization 0.90 \\"
-  echo "      --default-chat-template-kwargs '{\"enable_thinking\": false}' ${EXTRA[*]:-} \\"
-  echo "      --no-enable-prefix-caching"
   echo "  grid (per pass, interleaved baseline/candidate; idempotent per point):"
   for ((p=1;p<=PASSES;p++)); do
     for w in W1 W2; do
@@ -90,6 +98,11 @@ OWNER="${PERF_OWNER:-$(python3 -c 'import secrets; print(secrets.token_hex(16))'
 [[ "$OWNER" =~ ^[0-9a-f]{32}$ ]] || { echo 'invalid performance owner token' >&2; exit 2; }
 CONTAINER="perfval-${OWNER}"
 STARTED=0 SAMPLE_PID=''
+NATIVE_LANE="$(dirname "$0")/../cert/native_lane.py"
+if [[ "${CERT_MODE:-docker}" == native ]]; then
+  # shellcheck source=../cert/native_python.sh
+  source "$(dirname "$NATIVE_LANE")/native_python.sh"
+fi
 # Called by the EXIT trap.
 # shellcheck disable=SC2329
 cleanup() {
@@ -97,7 +110,10 @@ cleanup() {
   trap - EXIT INT TERM
   set +e
   if [[ -n "$SAMPLE_PID" ]]; then kill "$SAMPLE_PID" 2>/dev/null; wait "$SAMPLE_PID" 2>/dev/null; fi
-  if ((STARTED)); then
+  if ((STARTED)) && [[ "${CERT_MODE:-docker}" == native ]]; then
+    cert_native_python "$NATIVE_LANE" logs > "$OUT/vllm.log" || rc=1
+    cert_native_python "$NATIVE_LANE" stop > "$OUT/server-stop.txt" || rc=1
+  elif ((STARTED)); then
     remaining="$(docker ps -a --filter "label=metrum.cert.owner=$OWNER" --format '{{.ID}}')" || rc=1
     if [[ -n "$remaining" ]]; then
       owner="$(docker inspect --format '{{index .Config.Labels "metrum.cert.owner"}}' "$CONTAINER" 2>/dev/null)" || owner=''
@@ -130,6 +146,11 @@ serve() {
   hub="$(realpath "$hub")"
   [[ "$hub" != *:* && "$hub" != *$'\n'* ]] || { echo 'invalid hub cache path' >&2; return 1; }
   STARTED=1
+  if [[ "${CERT_MODE:-docker}" == native ]]; then
+    cert_native_python "$NATIVE_LANE" start > "$OUT/container.id" || return 1
+    curl -fsS http://127.0.0.1:8000/v1/models > "$OUT/models.json" || return 1
+    return
+  fi
   docker run -d --name "$CONTAINER" --label "metrum.cert.owner=$OWNER" --gpus "device=$CUDA_VISIBLE_DEVICES" --ipc=host \
     -p 127.0.0.1:8000:8000 "${offline[@]}" "${token[@]}" \
     -v "$hub:/root/.cache/huggingface/hub" \

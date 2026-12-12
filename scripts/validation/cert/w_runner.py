@@ -28,7 +28,7 @@ def main():
     try:
         manifest, config = manifest_tool.load_manifest(args.manifest, 'W', args.candidate, args.baseline, os.environ['CUDA_VISIBLE_DEVICES'])
         versions = {'manifest_sha256': manifest_tool.sha256_file(args.manifest), 'candidate_binary_sha256': manifest_tool.sha256_file(args.candidate),
-                    'baseline_binary_sha256': manifest_tool.sha256_file(args.baseline), 'server_image': config['image'],
+                    'baseline_binary_sha256': manifest_tool.sha256_file(args.baseline), 'server_image': config.get('image', ''),
                     'model': config['model'], 'model_revision': config['revision'],
                     'wrapper_sha256': config['wrapper']['sha256'], 'wrapper_version': config['wrapper']['version']}
         models = json.loads((evidence / 'models.json').read_text(encoding='utf-8'))

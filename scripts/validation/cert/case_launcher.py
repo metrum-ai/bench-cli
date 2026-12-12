@@ -8,7 +8,11 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+if __name__ == "__main__" and sys.flags.isolated:
+    sys.path.append(str(Path(__file__).resolve().parent))
 import build_roles
 from execution_evidence import digest, require_python, phase
 
@@ -26,6 +30,12 @@ def preflight(manifest):
     require_python()
     if not re.fullmatch(r"[a-f0-9]{40}", manifest.get("candidate_sha", "")):
         raise ValueError("candidate_sha must be a full commit")
+    if "lane_manifest" in manifest:
+        lane = json.loads(pinned(manifest["lane_manifest"]).read_bytes()).get("lanes", {}).get(manifest.get("lane"), {})
+        if lane.get("mode") == "native" or "native_runtime" in manifest:
+            from native_binding import freeze_runtime
+            if lane.get("mode") != "native" or manifest.get("native_runtime") != freeze_runtime(lane["native"]):
+                raise ValueError("native runtime differs from the frozen lane")
     binary = pinned(manifest["candidate"], True)
     _, validation_binary = build_roles.check_manifest(manifest)
     import generated_inputs

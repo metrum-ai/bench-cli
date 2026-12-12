@@ -32,6 +32,7 @@ def harness_sources(root):
     repo = root.parents[2]
     sources = {path.resolve() for path in root.iterdir() if path.suffix in ('.py', '.sh', '.json')}
     sources.update(path.resolve() for path in (repo / 'xtask/src').rglob('*.rs'))
+    sources.add((root.parent / 'perf/runner.sh').resolve(strict=True))
     # count_points is an external #[path] module compiled into xtask.
     for relative in ('Cargo.toml', 'Cargo.lock', 'xtask/Cargo.toml', 'xtask/src/main.rs',
                      'src/count_points.rs', '.cargo/config.toml'):
@@ -82,12 +83,16 @@ def freeze(args):
     lane = row["Parallel group"]
     if generated and lane == 'CLEANUP':
         raise ValueError('cleanup cases cannot generate measured inputs')
+    runtime = None
     if lane != "CLEANUP":
         structural = {'structural_recipe_ids': {item['recipe']['id'] for item in generated}} if generated else {}
         _, config = manifest_tool.load_manifest(args.lane_manifest, lane, args.candidate, args.baseline, "0", **structural)
         if args.tokenizer_revision != config["revision"]:
             raise ValueError("tokenizer revision must match the frozen model revision")
         check_case_tokenizer(args.case, config, args.tokenizer)
+        if config.get("mode") == "native":
+            from native_binding import freeze_runtime
+            runtime = freeze_runtime(config["native"])
     root = Path(__file__).parent
     if args.command_json:
         if args.case not in ('BC-COMP-001', 'BC-OPS-001', 'BC-INTEG-001'):
@@ -131,6 +136,10 @@ def freeze(args):
         collect_pins(generated)
     # Freeze transitive harness sources, not only the top-level shell wrapper.
     inputs.update(harness_sources(root))
+    if runtime:
+        inputs.add(root / "locks" / runtime["lock_name"])
+        inputs.add(root / "locks/native-tools-linux-x86_64.sha256")
+        inputs.add(root / "locks" / f"cpython-{runtime['python_version']}-linux-x86_64.sha256")
     if args.command_json:
         inputs.add(args.command_json.resolve())
     manifest = {"$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
@@ -141,6 +150,8 @@ def freeze(args):
                 "tokenizer": {**pin(args.tokenizer), "revision": args.tokenizer_revision}, "all_smi": pin(args.all_smi),
                 "inputs": [pin(path) for path in sorted(inputs)],
                 "cases": {args.case: {"launcher": pin(command[0]), "command": command, "out": str(args.run_out.resolve())}}}
+    if runtime is not None:
+        manifest['native_runtime'] = runtime
     if lane in ("L1", "L2", "L3", "L4"):
         registry = json.loads(args.build_receipt.read_text())["builds"]["measured"]["binaries"]
         manifest["sut_generator"] = registry["metrum-ai-bench-cli"]

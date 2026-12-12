@@ -62,7 +62,19 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
         overlay = config["sut_overlay"]
         if not isinstance(overlay, dict) or sha256_file(overlay["path"]) != overlay.get("sha256"):
             raise ValueError("SUT overlay hash mismatch")
-    if not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"]):
+    mode = config.get("mode", "docker")
+    if mode not in ("docker", "native"):
+        raise ValueError("server mode must be docker or native")
+    if mode == "native":
+        native = config.get("native")
+        expected_engine = "vllm-omni" if lane == "L4" else "vllm"
+        from native_binding import freeze_runtime
+        if not isinstance(native, dict) or native.get("engine") != expected_engine:
+            raise ValueError("native engine does not match the lane")
+        freeze_runtime(native)
+    elif "native" in config:
+        raise ValueError("native engine declaration requires native mode")
+    if (mode == "docker" or "image" in config) and (not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"])):
         raise ValueError("server image must be pinned by sha256 digest")
     if not isinstance(config.get("model"), str) or not MODEL.fullmatch(config["model"]):
         raise ValueError("model must be an explicit repository identifier")
@@ -112,7 +124,7 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
                   "--default-chat-template-kwargs", '{"enable_thinking": false}']
         extra = ["--compilation-config", '{"cudagraph_mode":"PIECEWISE"}'] if lane == "P2" else []
         if (config["model"] != expected_model or config["revision"] != expected_revision or config["port"] != 8000
-                or config["image"] != "vllm/vllm-openai@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"
+                or mode == "docker" and config["image"] != "vllm/vllm-openai@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"
                 or flags != common + extra + ["--no-enable-prefix-caching"]):
             raise ValueError("27B server identity and flags must match the unchanged performance spec")
         archive = config.get("baseline_asset", {})
@@ -286,12 +298,16 @@ def main():
     parser.add_argument("--lane", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--field", choices=["image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
+    parser.add_argument("--field", choices=["mode", "image", "model", "revision", "port", "proxy_port", "candidate_sha", "server_flags", "prompt_default", "prompt_W1", "prompt_W2", "strategic_path", "all_smi_binary_path", "telemetry_config_path", "owner", "evidence_link"], required=True)
     args = parser.parse_args()
     try:
         data, config = load_manifest(args.manifest, args.lane, args.candidate, args.baseline,
                                      os.environ.get("CUDA_VISIBLE_DEVICES"))
-        if args.field == "candidate_sha":
+        if args.field == "mode":
+            value = config.get("mode", "docker")
+        elif args.field == "image":
+            value = config.get("image", "")
+        elif args.field == "candidate_sha":
             value = data[args.field]
         elif args.field == "prompt_default":
             value = config["prompt_sets"]["default"]["path"]

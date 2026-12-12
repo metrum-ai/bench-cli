@@ -4,6 +4,12 @@
 import base64
 import csv
 import json
+import os
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 
@@ -60,6 +66,39 @@ class ReferenceChecksTests(unittest.TestCase):
         bad_order = list(order); bad_order[0] = {**bad_order[0], 'prompt_sha256': '0' * 64}
         with self.assertRaises(ValueError):
             check.compare(data, trace, ref, trace, bad_order, 'Qwen/Qwen3-8B', 4096)
+
+    def test_native_reference_uses_isolated_pinned_wheel_environment(self):
+        import comp_reference_runner
+        import native_server
+        import test_native_server
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            engine = root / "native-state"
+            engine.mkdir(parents=True)
+            source = ("import json, os, sys\ndef main():\n"
+                      "    print(json.dumps([sys.flags.isolated, sys.flags.no_site, "
+                      "os.getenv('VLLM_PLUGINS'), os.getenv('LD_BIND_NOW'), sys.argv[1:]]))\n")
+            with patch.object(test_native_server, "ENGINE", source):
+                helper, config = test_native_server.fake_runtime(root)
+            with patch.object(native_server, "__file__", str(helper / "native_server.py")):
+                receipt = native_server.runtime_module().build(engine / "runtime", config)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            (evidence / "primary-0001-native-provenance.json").write_text(json.dumps(receipt))
+            args = SimpleNamespace(out=root)
+            home = native_server.create_home(engine, "a" * 32)
+            with (patch.dict(os.environ, VLLM_PLUGINS="unreviewed", LD_BIND_NOW="1"),
+                  patch.object(native_server, "__file__", str(helper / "native_server.py"))):
+                command, env = comp_reference_runner.native_reference(args, {"native": config}, home)
+            value = subprocess.check_output([*command, "bench", "serve"], env=env, text=True)
+            self.assertEqual(json.loads(value), [1, 0, None, None, ["bench", "serve"]])
+
+            for key in ("python_version", "engine", "version", "lock_sha256", "interpreter_sha256", "python"):
+                with self.subTest(key=key):
+                    (evidence / "primary-0001-native-provenance.json").write_text(json.dumps({**receipt, key: "other"}))
+                    with (patch.object(native_server, "__file__", str(helper / "native_server.py")),
+                          self.assertRaisesRegex(ValueError, "differs from the serving environment")):
+                        comp_reference_runner.native_reference(args, {"native": config}, home)
 
     def test_catalog_keeps_reference_clocks_distinct(self):
         catalog = Path(__file__).resolve().parents[3] / 'docs' / 'RELEASE_CERTIFICATION_CATALOG.csv'

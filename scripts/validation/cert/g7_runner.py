@@ -46,6 +46,9 @@ def run_cell(args, config, label, binary, workload, concurrency):
             "concurrency": concurrency, "max_tokens": token_cap, "seed": 42, "temperature": 0,
             "thinking": False, "warmup_seconds": 30, "measure_seconds": 180,
             "binary_sha256": manifest_tool.sha256_file(binary)}
+    if config.get("mode") == "native":
+        from native_binding import freeze_runtime
+        meta["native_runtime"] = freeze_runtime(config["native"])
     (root / "point.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
     def command(duration, port, name):
@@ -103,7 +106,7 @@ def main():
         manifest, config = manifest_tool.load_manifest(args.manifest, 'G7', args.candidate, args.baseline,
                                                        os.environ['CUDA_VISIBLE_DEVICES'])
         if (manifest['candidate_sha'] != args.sha or config['model'] != args.model or config['revision'] != args.revision
-                or config['image'] != args.image):
+                or config.get('image', '') != args.image):
             raise ValueError('G7 manifest identity differs from invocation')
         noise, noise_copy = {}, None
         if config.get('noise_floor'):

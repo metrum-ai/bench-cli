@@ -236,6 +236,24 @@ not GPU jobs or cloud credentials in Actions. The GPU lane runners are implement
 and CPU-tested, but those checks do not establish GPU evidence or release
 certification.
 
+## Native server evidence
+
+A lane can select `"mode": "native"` to serve on its assigned Linux GPU.
+Freeze its engine name and package version, managed CPython version, and
+requirements lock. Setup builds a private venv on the serving host, installs
+the locked wheels with hash verification, and checks the resulting inventory.
+Each server generation records the interpreter path and SHA-256, lock SHA-256
+and engine version. Docker lanes continue to use their pinned image.
+
+Each start or restart has its own owner, session and evidence files. At
+teardown the lane checks for surviving workers and listening sockets. Retain
+the provenance and cleanup receipts from every generation for BC-COMP-001.
+For BC-OPS-001, reconcile them with the allocation ledger and independent
+proof of allocation deletion and credential removal.
+
+See the [certification runbook](../scripts/validation/cert/README.md#native-serving)
+for the lane declaration and evidence layout.
+
 ## Live-lane SUT inventory
 
 Launch L1 through L4 with the frozen case launcher on the serving host. The
