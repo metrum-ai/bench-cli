@@ -1,129 +1,76 @@
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
-"""Controller-side checks for portable native case evidence."""
-import datetime as dt
-import hashlib
+"""Comparison-side validation of a portable native run against committed inputs."""
 import json
-import os
-import shutil
-import sys
+from pathlib import Path
 import tempfile
 import unittest
-from pathlib import Path
-from unittest.mock import patch
 
 import execution_evidence
-import native_controller
-import native_oci_reference as oci
+import native_binding
+import native_venv
 import result_writer
-import validate_results
-from test_native_oci_reference import OciFixture
 
 
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
-        self.fx = OciFixture(root)
-        self.out = root / 'offbox' / 'run'
-        self.evidence = self.out / 'evidence'
-        self.evidence.mkdir(parents=True)
-        (self.out / 'results').mkdir()
-        self.controller = root / 'independent'
-        self.controller.mkdir()
-        env = patch.dict(os.environ, {'CERT_NATIVE_CONTROLLER_RECEIPTS': str(self.controller),
-                                      'CERT_NATIVE_OCI_LAYOUT': str(self.fx.layout)}, clear=True)
-        env.start()
-        self.addCleanup(env.stop)
-        self.case = 'BC-GPU-001'
-        self.lane = root / 'lane.json'
-        self.lane.write_bytes(oci.encoded({'lanes': {'G1': {'image': self.fx.image, 'native': self.fx.config}}}))
-        self.binding = oci.freeze_binding(self.fx.image, self.fx.config, self.fx.layout)
-        self.freeze = self.evidence / 'native-freeze.json'
-        self.freeze.write_bytes(oci.encoded({'cases': {self.case: {}}, 'lane': 'G1',
-            'lane_manifest': {'path': str(self.lane), 'sha256': oci.hashed(self.lane)},
-            'candidate_sha': 'a' * 40, 'native_oci_reference': self.binding}))
-        native_controller.record_launch(self.case, self.freeze, {'id': 'real-allocation', 'image': self.fx.image},
-                                        'id', 'image', self.controller)
-        with patch.object(sys, 'path', [str(self.fx.site), *sys.path]):
-            self.raw = oci.verify_files(self.fx.reference)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.evidence = self.root / "evidence"
+        self.evidence.mkdir()
+        lock = native_binding.LOCKS / "vllm-0.30.0-cp312-linux-x86_64.txt"
+        self.binding = native_binding.freeze_runtime({"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
+            "lock": {"path": str(lock), "sha256": execution_evidence.digest(lock)}})
+        self.source = {**self.binding, "python": "/run/test/venv/bin/python",
+                       "executable": "/run/test/venv/bin/vllm", "installed_distributions": native_venv.locked_packages(lock)}
+        self.case = "BC-GPU-001"
+        self.freeze = self.evidence / "native-freeze.json"
+        self.freeze.write_text(json.dumps({"native_runtime": self.binding, "candidate_sha": "a" * 40, "cases": {self.case: {}}}))
+        (self.evidence / "cleanup-verified.json").write_text('{"cleanup":"verified"}')
+        self.generations = ["primary-0001", "primary-0002", "second-0001", "vlm-0001", "exporter-0001"]
 
-    def bundle(self, changed=None):
-        servers = []
-        for i, generation in enumerate(('primary-0001', 'primary-0002', 'second-0001', 'vlm-0001')):
-            measured = dict(self.raw)
-            if generation == changed:
-                measured['allowed_hooks'] = {'/guest-added.pth': 'b' * 64}
-            proof = {**measured, 'engine': 'vllm', 'version': self.fx.config['version'],
-                     'source_revision': self.fx.config['source_revision'], 'reference_sha256': self.binding['sha256'],
-                     'start_measurement_sha256': hashlib.sha256(oci.encoded(measured)).hexdigest()}
-            cleanup = {'cleanup': 'verified', 'owner': 'a' * 32, 'port': 8900+i, 'owned_processes': [],
-                       'listening': False, 'stop_measurement': measured}
-            row = {'generation': generation, 'owner': cleanup['owner'], 'port': cleanup['port']}
-            for kind, value in [('provenance', proof), ('cleanup', cleanup)]:
-                path = self.evidence / (generation + '-native-' + kind + '.json')
-                path.write_bytes(oci.encoded(value))
-                row[kind + '_sha256'] = oci.hashed(path)
-            servers.append(row)
-        (self.evidence / 'server-stop.txt').write_bytes(oci.encoded({'mode': 'native', 'servers': servers}))
-        (self.evidence / 'cleanup-verified.json').write_text('{"cleanup":"verified"}')
-        record = {'ID': self.case, 'candidate_sha': 'a' * 40, 'result': 'PASS', 'attempt': 1,
-                  'owner': 'fixture', 'evidence_link': 'fixture', 'observed_values': {'count': 1},
-                  'thresholds': {'count': 1}, 'start_utc': '2025-01-01T00:00:00Z', 'end_utc': '2025-01-01T00:00:01Z',
-                  'versions': {}, 'infra_history': [], 'evidence_paths': ['evidence/native-freeze.json'],
-                  'input_hashes': {'native_oci_reference': self.binding['sha256'], 'native_freeze': oci.hashed(self.freeze),
-                                   'native_controller': oci.hashed(self.controller / (self.case + '.json'))}}
-        record = result_writer.with_native_receipts(self.out, record)
-        record['output_hashes'] = {p: oci.hashed(self.out / p) for p in record['evidence_paths']}
-        (self.out / 'results' / (self.case + '.json')).write_bytes(oci.encoded(record))
+    def bundle(self):
+        inventory = []
+        for port, generation in enumerate(self.generations, 8000):
+            row = {"generation": generation, "owner": "f" * 32, "port": port}
+            source = {"binary_sha256": "c" * 64} if generation.startswith("exporter") else self.source
+            cleanup = {"owner":row["owner"], "port":port, "listening":False, "owned_processes":[], "cleanup":"verified"}
+            for kind, value in (("provenance", source), ("cleanup", cleanup)):
+                path = self.evidence / f"{generation}-native-{kind}.json"
+                path.write_text(json.dumps(value))
+                row[f"{kind}_sha256"] = execution_evidence.digest(path)
+            inventory.append(row)
+        (self.evidence / "server-stop.txt").write_text(json.dumps({"mode":"native", "servers":inventory}))
+        key = "evidence/native-freeze.json"
+        record = {"ID": self.case, "candidate_sha": "a"*40, "versions": {}, "evidence_paths": [key],
+                  "input_hashes":{"native_lock":self.binding["lock_sha256"], "native_freeze":execution_evidence.digest(self.freeze)}}
+        record = result_writer.with_native_receipts(self.root, record)
+        record["output_hashes"] = {p: execution_evidence.digest(self.root / p) for p in record["evidence_paths"]}
         return record
 
-    def test_each_generation_is_compared_to_controller_reference(self):
+    def test_committed_runtime_required_for_each_inference_generation(self):
         record = self.bundle()
-        # Reporting on the comparison host has no access to guest input paths or raw layers.
-        self.lane.unlink()
-        self.fx.ref_path.unlink()
-        os.environ.pop('CERT_NATIVE_OCI_LAYOUT')
-        self.assertEqual(execution_evidence.report_rows(self.out), [record])
-        for generation in record['versions']['native_servers']:
+        native_binding.check_result(self.root, record)
+        for generation in self.generations[:-1]:
             with self.subTest(generation=generation):
-                forged = self.bundle(changed=generation)
-                with self.assertRaisesRegex(ValueError, 'frozen reference'):
-                    execution_evidence.report_rows(self.out)
-                with self.assertRaisesRegex(ValueError, 'frozen reference'):
-                    validate_results.check_record(forged, 'a' * 40, self.out, dt.datetime.now(dt.timezone.utc))
+                original = record["versions"]["native_servers"][generation]
+                record["versions"]["native_servers"][generation] = {**original, "lock_sha256":"e"*64}
+                with self.assertRaisesRegex(ValueError, "differs from verified receipts"):
+                    native_binding.check_result(self.root, record)
+                record["versions"]["native_servers"][generation] = original
 
-    def test_replaced_allocation_and_reference_rejected(self):
-        self.bundle()
-        receipt = self.controller / (self.case + '.json')
-        original = receipt.read_bytes()
-        launch = json.loads(original)
-        launch['allocation_id'] = 'unrelated-allocation'
-        receipt.write_bytes(oci.encoded(launch))
-        with self.assertRaisesRegex(ValueError, 'controller or frozen input hashes differ'):
-            execution_evidence.report_rows(self.out)
-        receipt.write_bytes(original)
-        ref_path = self.controller / (self.binding['sha256'] + '.reference.json')
-        ref_path.write_bytes(ref_path.read_bytes() + b' ')
-        with self.assertRaisesRegex(ValueError, 'independent native OCI reference hash mismatch'):
-            execution_evidence.report_rows(self.out)
+    def test_foreign_engine_interpreter_inventory_and_lock_fail(self):
+        for field, value in (("version","99"), ("interpreter_sha256","b"*64), ("lock_sha256","a"*64),
+                             ("python","python"), ("installed_distributions",{**self.source["installed_distributions"],"extra":"1.0"})):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                native_binding.check_generation(self.binding, {**self.source, field:value})
 
-    def test_missing_independent_controller_or_guest_substitution(self):
+    def test_missing_freeze_or_changed_lock_is_rejected(self):
         record = self.bundle()
-        guest = self.out / 'controller'
-        shutil.copytree(self.controller, guest)
-        with patch.dict(os.environ, {'CERT_NATIVE_CONTROLLER_RECEIPTS': str(guest)}):
-            with self.assertRaisesRegex(ValueError, 'independent'):
-                execution_evidence.report_rows(self.out)
-        with patch.dict(os.environ, {'CERT_NATIVE_CONTROLLER_RECEIPTS': ''}):
-            with self.assertRaisesRegex(ValueError, 'independent'):
-                execution_evidence.report_rows(self.out)
-        # Even a guest that deletes all OCI declarations cannot conceal an externally recorded allocation.
-        record['versions'] = {}
-        record['input_hashes'] = {}
-        record['evidence_paths'] = ['evidence/cleanup-verified.json']
-        record['output_hashes'] = {k: record['output_hashes'][k] for k in record['evidence_paths']}
+        record["input_hashes"]["native_lock"] = "0"*64
+        with self.assertRaisesRegex(ValueError, "frozen runtime"):
+            native_binding.check_result(self.root, record)
         self.freeze.unlink()
-        with self.assertRaisesRegex(ValueError, 'retained native OCI freeze'):
-            validate_results.check_record(record, 'a' * 40, self.out, dt.datetime.now(dt.timezone.utc))
+        with self.assertRaises(OSError):
+            native_binding.check_result(self.root, record)

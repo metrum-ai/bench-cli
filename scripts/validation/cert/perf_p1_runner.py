@@ -43,7 +43,7 @@ def main():
         manifest, config = manifest_tool.load_manifest(args.manifest, 'P1', args.candidate, args.baseline,
                                                        os.environ['CUDA_VISIBLE_DEVICES'])
         if (manifest['candidate_sha'] != args.sha or config['model'] != args.model or config['revision'] != args.revision
-                or config['image'] != args.image or args.telemetry.resolve() != Path(config['telemetry_config']['path']).resolve()):
+                or config.get('image', '') != args.image or args.telemetry.resolve() != Path(config['telemetry_config']['path']).resolve()):
             raise ValueError('manifest identity differs from invocation')
         source = json.loads((evidence / 'all-smi-provenance.json').read_text(encoding='utf-8'))
         # all-smi provenance = official metrum-ai/all-smi fork release asset whose

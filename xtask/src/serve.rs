@@ -61,7 +61,7 @@ pub struct ServeArgs {
     /// Select Docker or a native runtime with verified provenance.
     #[arg(long, default_value = "docker", value_parser = ["docker", "native"])]
     mode: String,
-    /// Pinned native engine identity and optional wheel manifest.
+    /// Frozen native engine, CPython version and wheel lock.
     #[arg(long)]
     native_config: Option<PathBuf>,
     /// Exact native engine argument vector encoded as a JSON string array.
@@ -481,10 +481,7 @@ fn run_native(
         "OMP_NUM_THREADS",
         "NVIDIA_VISIBLE_DEVICES",
         "NVIDIA_DRIVER_CAPABILITIES",
-        "POD_NAME",
-        "CERT_NATIVE_OCI_LAYOUT",
-        "CERT_NATIVE_BOOTSTRAP",
-        "CERT_NATIVE_BOOTSTRAP_SHA256",
+        "CERT_NATIVE_ROOT",
         "CERT_INPUT_MANIFEST",
     ] {
         if let Some(value) = env::var_os(key) {
@@ -515,8 +512,6 @@ fn run_native(
             .as_deref()
             .context("native launch requires --model-revision")?;
         command.arg("--config").arg(identity).args([
-            "--image",
-            image,
             "--model",
             model,
             "--revision",
@@ -581,6 +576,10 @@ fn run_native(
         })?;
         sut["runtime"] = json!({"name":evidence["engine"], "version":evidence["version"],
                                 "config":format!("native {}", server_args.join(" "))});
+        sut["extra"]
+            .as_object_mut()
+            .context("invalid SUT extra")?
+            .remove("image");
         sut["extra"]["native_provenance"] = json!(serde_json::to_string(&evidence)?);
         Ok(sut)
     };

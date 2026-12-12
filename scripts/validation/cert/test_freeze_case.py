@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
-import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import native_oci_reference as oci
 import freeze_case
 import selected_set
 from build_role_test_fixture import bind, bind_variant
 from execution_evidence import digest
-from test_native_oci_reference import OciFixture
 
 
 class FreezeCaseTests(unittest.TestCase):
@@ -51,23 +48,22 @@ class FreezeCaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     freeze_case.case_launcher.preflight(frozen)
 
-    def test_freeze_records_independently_verified_oci_engine_reference(self):
+    def test_freeze_records_committed_lock_and_managed_interpreter(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            image = OciFixture(root / 'oci')
-            reference = image.ref_path
-            ref = image.reference
+            import native_binding
+            lock = native_binding.LOCKS / "vllm-0.30.0-cp312-linux-x86_64.txt"
             binary = root / "candidate"
             binary.write_text("#!/bin/sh\nexit 0\n")
             binary.chmod(0o755)
             pin = freeze_case.pin(binary)
             fixture = bind({"candidate_sha": "a" * 40, "candidate": pin}, root)
-            config = {"mode": "native", "model": "Qwen/Qwen3-8B", "revision": "b" * 40, "image": ref["image"],
+            config = {"mode": "native", "model": "Qwen/Qwen3-8B", "revision": "b" * 40,
                       "port": 8000, "proxy_port": 8001, "owner": "fixture", "evidence_link": "fixture",
                       "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"],
                       "prompt_sets": {"default": pin},
-                      "native": {"engine": ref["engine"], "version": ref["distributions"]["vllm"]["version"], "source_revision": ref["source_revision"],
-                                 "oci_reference": freeze_case.pin(reference)}}
+                      "native": {"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
+                                 "lock": freeze_case.pin(lock)}}
             case = "BC-GPU-001"
             catalog = root / "catalog.csv"
             catalog.write_text(f"ID,Tier,Parallel group\n{case},RC-GPU,G1\n")
@@ -82,25 +78,18 @@ class FreezeCaseTests(unittest.TestCase):
             args = SimpleNamespace(build_receipt=Path(fixture["build_receipt"]["path"]), selection=selection,
                                    catalog=catalog, case=case, lane_manifest=lane, candidate=binary, baseline=binary,
                                    sut=sut, tokenizer=binary, tokenizer_revision="b" * 40, all_smi=binary, input=[],
-                                   native_oci_layout=image.layout, command_json=None, out=root / "frozen.json", run_out=root / "run")
+                                   command_json=None, out=root / "frozen.json", run_out=root / "run")
             with patch("tokenizer_probe.probe"):
                 manifest = freeze_case.freeze(args)
-            self.assertIn(config["native"]["oci_reference"], manifest["inputs"])
-            self.assertEqual(manifest["native_oci_reference"],
-                             {"image": ref["image"], "engine": ref["engine"], "platform": ref["platform"],
-                              "sha256": digest(reference),
-                              "bootstrap_sha256": hashlib.sha256(oci.bootstrap_descriptor(ref)).hexdigest()})
-
-    def test_reviewed_stock_image_freezes_with_hashed_hooks(self):
-        import native_oci_reference as oci
-        reference = Path(__file__).with_name('references') / 'vllm-0.30.0-linux-amd64.json'
-        ref = json.loads(reference.read_text())
-        config = {'engine': ref['engine'], 'version': ref['distributions']['vllm']['version'],
-                  'source_revision': ref['source_revision'], 'oci_reference': freeze_case.pin(reference)}
-        self.assertEqual(oci.freeze_binding(ref['image'], config)['sha256'], oci.hashed(reference))
-        hooks = ref['python_environment']['allowed_hooks']
-        self.assertTrue(any(path.endswith('/distutils-precedence.pth') for path in hooks))
-        self.assertTrue(any(path.endswith('/sitecustomize.py') for path in hooks))
+            self.assertIn(config["native"]["lock"], manifest["inputs"])
+            self.assertIn(freeze_case.pin(lock.parent / "cpython-3.12.12-linux-x86_64.sha256"), manifest["inputs"])
+            binding = manifest["native_runtime"]
+            self.assertEqual(binding["lock_sha256"], digest(lock))
+            self.assertEqual(binding["version"], "0.30.0")
+            self.assertEqual(len(binding["interpreter_sha256"]), 64)
+            manifest["native_runtime"] = {**binding, "version": "incorrect"}
+            with self.assertRaisesRegex(ValueError, "differs from the frozen lane"):
+                freeze_case.case_launcher.preflight(manifest)
 
     def test_freeze_and_complete_set_fail_closed(self):
         with tempfile.TemporaryDirectory() as temporary:

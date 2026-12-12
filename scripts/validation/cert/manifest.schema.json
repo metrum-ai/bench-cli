@@ -17,21 +17,19 @@
       "minProperties": 1,
       "additionalProperties": {
         "type": "object",
-        "required": ["image", "model", "revision", "port", "prompt_sets"],
+        "required": ["model", "revision", "port", "prompt_sets"],
         "if": {"properties": {"mode": {"const": "native"}}, "required": ["mode"]},
         "then": {"required": ["native"]},
-        "else": {"not": {"required": ["native"]}},
+        "else": {"required": ["image"], "not": {"required": ["native"]}, "properties": {"vlm": {"required": ["image"]}}},
         "properties": {
           "mode": {"enum": ["docker", "native"], "default": "docker"},
           "native": {
-            "type": "object", "required": ["engine", "version", "source_revision"], "additionalProperties": false,
-            "not": {"required": ["oci_reference", "wheels"]},
+            "type": "object", "required": ["engine", "version", "python_version", "lock"], "additionalProperties": false,
             "properties": {
-              "oci_reference": {"$ref": "#/$defs/pinnedFile"},
+              "lock": {"$ref": "#/$defs/pinnedFile"},
               "engine": {"enum": ["vllm", "vllm-omni"]},
               "version": {"type": "string", "minLength": 1},
-              "source_revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
-              "wheels": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/pinnedFile"}}
+              "python_version": {"type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$"}
             }
           },
           "image": {"type": "string", "pattern": "@sha256:[0-9a-f]{64}$"},
@@ -62,7 +60,7 @@
           "safety_args": {"type": "array", "items": {"type": "string", "minLength": 1}},
           "fixture_hashes": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
           "vlm_image": {"$ref": "#/$defs/pinnedFile"},
-          "vlm": {"type": "object", "required": ["image", "model", "revision", "server_flags"], "properties": {
+          "vlm": {"type": "object", "required": ["model", "revision", "server_flags"], "properties": {
             "image": {"type": "string", "pattern": "@sha256:[0-9a-f]{64}$"},
             "model": {"type": "string", "minLength": 1},
             "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},

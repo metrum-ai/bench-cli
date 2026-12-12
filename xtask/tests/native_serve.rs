@@ -23,18 +23,18 @@ fn native_start_preserves_manifest_arguments_and_records_observed_engine() {
     let helper = root.path().join("scripts/validation/cert/native_server.py");
     fs::create_dir_all(helper.parent().unwrap()).unwrap();
     let wrapper = Path::new("scripts/validation/cert/native_python.sh");
-    fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join(wrapper),
+    // Exercise xtask's command and evidence contract with an offline stand-in
+    // for the native launcher. The native launcher has its own runtime tests.
+    fs::write(
         root.path().join(wrapper),
+        "exec /usr/bin/python3 -I -S \"$@\"\n",
     )
     .unwrap();
     let config = root.path().join("frozen.json");
     fs::write(&config, "{}").unwrap();
     fs::write(&helper, concat!(
         "import json,pathlib,sys\n",
-        "assert sys.argv[1] == 'start'\n",
+        "assert sys.argv[1] == 'start' and '--image' not in sys.argv\n",
         "state = pathlib.Path(sys.argv[sys.argv.index('--state-dir')+1])\n",
         "flags = sys.argv[sys.argv.index('--')+1:]\n",
         "assert flags == ['--chat-template', 'template with spaces']\n",
@@ -77,4 +77,5 @@ fn native_start_preserves_manifest_arguments_and_records_observed_engine() {
     assert_eq!(sut["runtime"]["name"], "vllm");
     assert_eq!(sut["runtime"]["version"], "1.2");
     assert!(sut["extra"]["native_provenance"].is_string());
+    assert!(sut["extra"].get("image").is_none());
 }

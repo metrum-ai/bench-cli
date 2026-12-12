@@ -61,104 +61,28 @@ LLM prompts come from Hugging Face [`metrum-ai/prompt-library`](https://huggingf
 
 ## Native release certification servers
 
-On Linux, `cargo xtask serve` accepts `--mode native` for the catalog engines.
-Pass `--native-config` with the frozen lane's `native` JSON object,
-`--model-revision` with the frozen model commit, and `--image` with the lane's
-digest-pinned reference. Use `--native-args-json` for a JSON array of exact
-server flags. Set the same `--native-state-dir`, `--port` and randomly
-generated 32-character hexadecimal `--cert-owner` on subsequent operations.
+On Linux, use `cargo xtask serve` with `--mode native` and a frozen
+`--native-config` file. The file identifies the engine, its package version,
+the managed CPython version, and the committed requirements lock by path and
+SHA-256. Pass the frozen model commit with `--model-revision`. Use
+`--native-args-json` to preserve individual engine flags, including values
+that contain spaces. Use the same `--native-state-dir`, `--port`, and
+randomly generated 32-character hexadecimal `--cert-owner` for subsequent
+operations.
 
-The runtime inspection route binds the running container ID from Linux mount or cgroup
-metadata to a local runtime inspection or authenticated Kubernetes pod status.
-The runtime must expose the pinned manifest digest. The wheel route requires
-all dependency wheels locally, installs the verified bytes in a fresh virtual
-environment and checks the installed dependency closure. Both routes check the
-installed engine version and compare the frozen source commit against package
-metadata or the runtime image's revision label.
+Provide uv on the system executable path, Bash, flock, sha256sum, the GPU
+driver, disk space for the wheels and model, and access to PyPI and the
+managed CPython download. Install jq when running a certification lane. Native
+setup installs managed CPython in private state and creates an isolated venv.
+It installs binary distributions with `--require-hashes` and checks the
+installed package inventory against the lock before starting the server.
+The launch environment restricts exported variables, selects the venv for
+workers, and requires `/etc/ld.so.preload` to be absent.
 
-For a container without access to runtime inspection, supply `native.oci_reference`
-as a frozen file pin. Build that reference on the preparation host from the
-OCI index, platform manifest, config and every compressed layer. Use the first
-layer digest listed in the selected platform manifest. The generator verifies
-the digest chain and applies whiteouts in layer order. It inventories every
-entry in each Python package directory, distribution metadata and vLLM plugin
-entry points. It also verifies PyTorch and vLLM's RECORD files, plus vLLM-Omni
-for image generation.
-
-```bash
-python3 scripts/validation/cert/native_oci_reference.py \
-  --layout "$OCI_LAYOUT" --image "$PINNED_IMAGE" --platform linux/amd64 \
-  --engine vllm --first-layer "$FIRST_IMAGE_LAYER_DIGEST" --out engine-reference.json \
-  --bootstrap-out engine.bootstrap
-```
-
-Use `--native-oci-layout` on `freeze_case.py` to reproduce the reference from
-the verified blobs. A standalone launcher can replay an image using
-`--oci-layout`. The checked-in vLLM 0.30.0 amd64 inventory includes the
-stock image's two executable `.pth` files and Debian's `sitecustomize.py`.
-The isolated verifier compares hook and entry-point metadata paths and file
-hashes with the OCI reference before engine launch. Each generation records
-the verified path-to-SHA-256 mapping in `allowed_hooks`. Any extra, missing
-or changed file fails verification.
-
-Before the first guest Python process starts, the shell guard verifies the interpreter binary, the standard-library tree
-and extensions, the expected Python zip path, and the absence of
-`/etc/ld.so.preload`. The controller, guest kernel, system loader, shell and
-coreutils are trust prerequisites. The interpreter starts with `-I -S -B`.
-The serving environment selects Torch Inductor's spawn method so compile
-workers inherit the parent's isolation flags and measured import path.
-
-For native OCI certification the controller retains a separate launch receipt
-for each case. Set `CERT_NATIVE_CONTROLLER_RECEIPTS` to that directory on
-the execution host (read-only) and on the comparison host. Each
-`<case-id>.json` contains `case`, `allocation_id`, `observed_image` from
-the authenticated instance response, and `freeze_sha256` computed from the
-original case manifest before launch. On the controller, pipe the authenticated instance JSON into
-`python3 scripts/validation/cert/native_controller.py --case BC-PERF-001 --freeze "$FREEZE" --allocation-field "$ALLOCATION_FIELD" --image-field "$IMAGE_FIELD" --directory "$CERT_NATIVE_CONTROLLER_RECEIPTS"`.
-Select the observed allocation and immutable image fields used by your instance API.
-The receipt contains those four fields. The controller also saves one
-`<reference-sha256>.reference.json` per distinct reference, using the original
-pinned lane manifest or an explicit controller-side `--reference PATH`.
-The controller also writes `<bootstrap-sha256>.bootstrap`. Copy that file to
-the execution host. Supply its path in `CERT_NATIVE_BOOTSTRAP` and the
-digest from the original freeze (`native_oci_reference.bootstrap_sha256`)
-in `CERT_NATIVE_BOOTSTRAP_SHA256` before starting the native lane. To run a
-frozen case launcher on the execution host, start it with
-`/bin/bash -p scripts/validation/cert/native_bootstrap.sh --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" scripts/validation/cert/case_launcher.py --manifest "$FREEZE" --case BC-PERF-001`.
-
-Set `CERT_NATIVE_OCI_LAYOUT` when recording an unreviewed reference so the
-controller can replay the immutable OCI content before accepting it.
-
-On the comparison host, point `CERT_NATIVE_CONTROLLER_RECEIPTS` to the
-controller's own directory outside the copied run bundle. Run
-`python3 scripts/validation/cert/execution_evidence.py RUN_DIRECTORY` there.
-The release validator and two-model comparison barrier use the same check.
-For every native OCI case they authenticate the retained freeze against the
-controller's launch receipt and recheck every inference generation's start
-and stop measurements against the controller's reference. A missing launch
-receipt, changed reference, omitted generation receipt, or mismatched
-measurement fails the comparison. The copied run can use different paths
-from the execution host.
-
-At launch, the isolated server interpreter resolves PyTorch and each engine distribution,
-checks its RECORD and import location, and rehashes the installed package,
-extension modules, metadata and console entry point. It uses a fresh bytecode
-cache path. An altered file, an extra module, or a shadow package fails setup.
-`native-provenance.json` identifies the reference image and source revision,
-the reference digest and the aggregate file count. Its `verified_distributions`
-entry gives the installed version, verified file count, RECORD hash and
-content hash for the engine and PyTorch. `verified_python_environment` records
-the package-tree hashes, full distribution inventory and plugin entry points.
-The verifier starts with `python -I -S`, an allowlisted environment and only
-the explicitly measured package roots. Runtime inspection can supply a separate observed
-image digest when explicitly requested with `--verify-runtime-image`.
-
-At stop the controller terminates the process tree, confirms the port is clear,
-and repeats the isolated OCI verification. The cleanup receipt retains the
-complete second measurement. Publication and reporting require its digest to
-match the original measurement and its fields to agree with the launch
-provenance. A failed remeasurement invalidates that server generation, including
-subsequent cleanup retries.
+Each generation writes its interpreter path and SHA-256, lock SHA-256, and
+observed engine version to `native-provenance.json`. Keep that file with its
+ownership and cleanup receipts. The [certification runbook](../scripts/validation/cert/README.md#native-serving)
+describes the lane declaration and evidence layout.
 
 `start` launches a child subreaper in a dedicated process group. A delegated
 cgroup v2 subtree, when available, provides additional containment. Readiness

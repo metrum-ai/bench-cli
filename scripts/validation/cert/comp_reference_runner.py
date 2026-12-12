@@ -13,7 +13,6 @@ import os
 import secrets
 import subprocess
 import sys
-import sysconfig
 import time
 from pathlib import Path
 
@@ -40,37 +39,15 @@ def pinned_file(value, label):
 
 
 def native_reference(args, config):
-    """Use the same trusted package roots as the measured native server."""
+    """Run the comparator from the primary server's locked environment."""
     source = json.loads((args.out / "evidence/primary-0001-native-provenance.json").read_text())
-    python = Path(sys.executable).absolute()
-    cache = args.out / "native-state/reference-bytecode"
-    cache.mkdir(mode=0o700)
-    if "oci_reference" in config["native"]:
-        oci = native_server.reference_module()
-        ref = oci.trusted(args.image, config["native"])
-        oci.check_receipt(ref, source)
-        if source.get("reference_sha256") != config["native"]["oci_reference"]["sha256"]:
-            raise ValueError("native reference provenance does not match the frozen OCI reference")
-        python = Path(oci.check_interpreter(ref))
-        bootstrap = "import sys; sys.path[:] = " + repr(oci.runtime_paths(ref)) + "; "
-    elif "wheels" in config["native"]:
-        venv = args.out.resolve() / "native-state/primary-0001/server/venv"
-        python = venv / "bin/python"
-        # Python <=3.13 resolves sys.prefix to the base interpreter under -S.
-        prefixes = {"base": str(venv), "platbase": str(venv)}
-        paths = dict.fromkeys(sysconfig.get_path(kind, scheme="venv", vars=prefixes)
-                              for kind in ("purelib", "platlib"))
-        bootstrap = "import sys; sys.path.extend(" + repr(list(paths)) + "); "
-    else:
-        bootstrap = "import site,sys; sys.path.extend(site.getsitepackages()); "
-    if Path(source["python"]) != python:
-        raise ValueError("native reference interpreter differs from the serving interpreter")
-    python_args = ["-X", f"pycache_prefix={cache}", "-c", bootstrap + native_server.ENTRY]
-    if "oci_reference" in config["native"]:
-        command = oci.bootstrap_command(ref, cache, python_args)
-    else:
-        command = [str(python), "-I", "-S", "-B", *python_args]
-    env = native_server.server_environment(cache)
+    directory = args.out.resolve() / "native-state/runtime"
+    current = native_server.runtime_module().inspect(directory, config["native"])
+    if current != source:
+        raise ValueError("native reference differs from the serving environment")
+    python = Path(current["python"])
+    command = [str(python), "-I", "-B", "-c", native_server.ENTRY]
+    env = native_server.server_environment(python.parent.parent)
     env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OPENAI_API_KEY="dummy")
     return command, env
 

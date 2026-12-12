@@ -25,11 +25,7 @@ cert_parse() {
   while (($#)); do
     case "$1" in
       --plan)
-        if [[ -n ${CERT_NATIVE_BOOTSTRAP:-} || -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]]; then
-          cert_native_python "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
-        else
-          python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
-        fi
+        python3 "$CERT_DIR/lane.py" "$CERT_LANE" --plan || return 1
         return 10 ;;
       --candidate|--baseline|--manifest|--out)
         (($# >= 2)) || { echo "missing argument for $1" >&2; return 2; }
@@ -46,39 +42,26 @@ cert_parse() {
   [[ -n "$CERT_CANDIDATE" && -n "$CERT_BASELINE" && -n "$CERT_MANIFEST" && -n "$CERT_OUT" ]] || {
     echo 'required: --candidate --baseline --manifest --out' >&2; return 2;
   }
-  # Resolve the lane using system tools before the first guest Python process.
-  # Ordinary Docker runs continue to use the host harness interpreter.
-  local uses_oci=false
-  if [[ -n ${CERT_NATIVE_BOOTSTRAP:-} || -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]]; then
-    uses_oci=true
-  elif [[ -n ${CERT_INPUT_MANIFEST:-} ]] && /usr/bin/grep -Eq 'native_oci_reference|\\u' "$CERT_INPUT_MANIFEST" &&
-       /usr/bin/jq -e 'has("native_oci_reference")' "$CERT_INPUT_MANIFEST" >/dev/null; then
-    uses_oci=true
-  # A lane manifest without this key (literal or JSON-escaped) leaves Docker
-  # and native wheel runs independent of jq.
-  elif /usr/bin/grep -Eq 'oci_reference|\\u' "$CERT_MANIFEST"; then
-    uses_oci=$(/usr/bin/jq -er --arg lane "$CERT_LANE" \
-      '.lanes[$lane].native | has("oci_reference") | tostring' "$CERT_MANIFEST") || return 1
+  # Select native execution without importing the guest's Python. A Docker-only
+  # manifest does not require jq or a managed interpreter.
+  local native_controller=false
+  if grep -zEq '(^|[,{])[[:space:]]*"mode"[[:space:]]*:[[:space:]]*"native"|\\u' "$CERT_MANIFEST"; then
+    native_controller=$(jq -r --arg lane "$CERT_LANE" '.lanes[$lane].mode == "native"' "$CERT_MANIFEST") || return 1
   fi
-  if [[ $uses_oci == true ]]; then
-    [[ -n ${CERT_NATIVE_BOOTSTRAP:-} && -n ${CERT_NATIVE_BOOTSTRAP_SHA256:-} ]] || {
-      echo 'native OCI requires the controller bootstrap descriptor and SHA-256' >&2; return 1; }
-    if [[ -n ${CERT_INPUT_MANIFEST:-} ]]; then
-      local frozen_sha
-      frozen_sha=$(/usr/bin/jq -er '.native_oci_reference.bootstrap_sha256' "$CERT_INPUT_MANIFEST") || return 1
-      [[ $frozen_sha == "$CERT_NATIVE_BOOTSTRAP_SHA256" ]] || {
-        echo 'native bootstrap digest differs from frozen case' >&2; return 1; }
-    fi
-    # Preserve sibling-module resolution for the frozen harness scripts.
+  if [[ $native_controller == true ]]; then
+    mkdir -- "$CERT_OUT" || { echo 'output directory already exists or cannot be created' >&2; return 1; }
+    CERT_OUT="$(realpath "$CERT_OUT")"
+    CERT_NATIVE_ROOT="$CERT_OUT/native-state"
+    mkdir -m 700 "$CERT_NATIVE_ROOT"
+    export CERT_NATIVE_ROOT
     python3() {
       if [[ ${1:-} == "$CERT_DIR/"*.py ]]; then
-        /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" \
-          -c 'import os, runpy, sys
+        cert_native_python -c 'import os, runpy, sys
 sys.argv = sys.argv[1:]
 sys.path.append(os.path.dirname(sys.argv[0]))
 runpy.run_path(sys.argv[0], run_name="__main__")' "$@"
       else
-        /bin/bash -p "$CERT_DIR/native_bootstrap.sh" --run "$CERT_NATIVE_BOOTSTRAP" "$CERT_NATIVE_BOOTSTRAP_SHA256" "$@"
+        cert_native_python "$@"
       fi
     }
   fi
@@ -98,7 +81,9 @@ runpy.run_path(sys.argv[0], run_name="__main__")' "$@"
   CERT_PORT="$(cert_manifest port)"
   CERT_MODE="$(cert_manifest mode)"
   export CERT_MODE
-  mkdir -- "$CERT_OUT" || { echo 'output directory already exists or cannot be created' >&2; return 1; }
+  if [[ $native_controller == false ]]; then
+    mkdir -- "$CERT_OUT" || { echo 'output directory already exists or cannot be created' >&2; return 1; }
+  fi
   CERT_OUT="$(realpath "$CERT_OUT")"
   mkdir "$CERT_OUT/evidence" "$CERT_OUT/results"
   CERT_CONTAINER="cert-${CERT_LANE,,}-$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
@@ -107,9 +92,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")' "$@"
   export CERT_SHA CERT_START_UTC CERT_MANIFEST CERT_CANDIDATE CERT_BASELINE CERT_LANE
   CERT_MANIFEST_SHA="$(sha256sum "$CERT_MANIFEST" | cut -d' ' -f1)"
   if [[ "$CERT_MODE" == native ]]; then
-    CERT_NATIVE_ROOT="$CERT_OUT/native-state"
-    mkdir -m 700 "$CERT_NATIVE_ROOT"
-    export CERT_NATIVE_ROOT CERT_MANIFEST_SHA
+    export CERT_MANIFEST_SHA
     if [[ -n "${CERT_HF_HUB_CACHE:-}" ]]; then
       export HF_HUB_CACHE="$CERT_HF_HUB_CACHE" HF_HUB_OFFLINE=1
     fi

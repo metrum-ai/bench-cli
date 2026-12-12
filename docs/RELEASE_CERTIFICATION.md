@@ -238,36 +238,21 @@ certification.
 
 ## Native server evidence
 
-A lane can select `"mode": "native"` to serve on a single assigned GPU in its
-current Linux environment. Freeze the engine name, package version and full
-engine source revision in `lanes.<lane>.native`. For a native container, the
-harness can verify the installed files of both PyTorch and vLLM against their
-distributions in the pinned image. Image-generation lanes also verify vLLM-Omni.
-Each distribution has a separate version, RECORD hash, file count and content
-hash in the execution evidence. OCI references also pin the entire installed
-Python import path, including the standard library, extension modules and package trees.
-The isolated verifier checks interpreter identity, startup hooks and entry-point metadata
-against their frozen paths and hashes. It enumerates registered vLLM plugins on the
-same import path used for serving. Each generation records the matched entries in its receipt. Freeze the reference file hash
-alongside the engine identity. Record runtime inspection separately when the
-runtime makes its immutable digest available. For the wheel
-route, freeze the paths and SHA-256 values of the complete wheel set. The
-harness installs the verified set in a fresh isolated environment without
-consulting a package index. Omitted mode selects Docker.
+A lane can select `"mode": "native"` to serve on its assigned Linux GPU.
+Freeze its engine name and package version, managed CPython version, and
+requirements lock. Setup builds a private venv on the serving host, installs
+the locked wheels with hash verification, and checks the resulting inventory.
+Each server generation records the interpreter path and SHA-256, lock SHA-256
+and engine version. Docker lanes continue to use their pinned image.
 
-Each start or restart has its own owner, session and evidence files. On teardown
-the lane stops every owned server and rechecks the absence of owned processes
-and listeners. The execution record contains the engine identity, provenance
-and cleanup hashes for every generation. OCI-backed generations remeasure the
-installation after the server stops. The two measurements must match. On the
-comparison host, validate each generation against the independently retained
-controller launch receipt and reference. This check applies to individual case
-reports and the two-model barrier. For BC-OPS-001, reconcile
-the native server receipts with the allocation ledger and the independent
-provider deletion and credential-removal proof.
+Each start or restart has its own owner, session and evidence files. At
+teardown the lane checks for surviving workers and listening sockets. Retain
+the provenance and cleanup receipts from every generation for BC-COMP-001.
+For BC-OPS-001, reconcile them with the allocation ledger and independent
+proof of allocation deletion and credential removal.
 
-The [certification runbook](../scripts/validation/cert/README.md#native-serving)
-describes the lane fields, runtime visibility and evidence layout.
+See the [certification runbook](../scripts/validation/cert/README.md#native-serving)
+for the lane declaration and evidence layout.
 
 ## Live-lane SUT inventory
 

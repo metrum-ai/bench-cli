@@ -12,7 +12,7 @@ from unittest.mock import patch
 import manifest_tool
 import native_lane
 import result_writer
-from test_native_server import make_wheel, REVISION, IMAGE
+from test_native_server import fake_runtime, stage_controller, REVISION, IMAGE
 
 
 class NativeLaneTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class NativeLaneTests(unittest.TestCase):
         self.config = {"image": IMAGE, "model": "Qwen/Qwen3-8B", "revision": REVISION, "port": 12345,
                        "owner": "fixture", "evidence_link": "fixture", "proxy_port": 1024,
                        "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"], "prompt_sets": {"default": {"path": str(self.bin), "sha256": self.hash}},
-                       "mode": "native", "native": {"engine": "vllm", "version": "1.0", "source_revision": REVISION}}
+                       "mode": "native", "native": {"engine": "vllm", "version": "1.0"}}
         self.manifest = self.root / "lane.json"
 
     def freeze(self):
@@ -38,11 +38,14 @@ class NativeLaneTests(unittest.TestCase):
                                              "baseline_binary_sha256": self.hash, "lanes": {"G1": self.config}}))
         return manifest_tool.load_manifest(self.manifest, "G1", self.bin, self.bin, "0")[1]
 
-    def test_mode_and_frozen_wheel_identity(self):
-        self.config["native"]["wheels"] = [make_wheel(self.root)]
+    def test_mode_and_frozen_lock_identity(self):
+        from native_binding import LOCKS
+        lock = LOCKS / 'vllm-0.30.0-cp312-linux-x86_64.txt'
+        self.config["native"] = {"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
+                                 "lock": {"path": str(lock), "sha256": manifest_tool.sha256_file(lock)}}
         self.assertEqual(self.freeze()["mode"], "native")
-        Path(self.config["native"]["wheels"][0]["path"]).write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "wheel"):
+        self.config["native"]["lock"]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "lock"):
             self.freeze()
         self.config["mode"] = "docker"
         with self.assertRaisesRegex(ValueError, "declaration"):
@@ -51,27 +54,16 @@ class NativeLaneTests(unittest.TestCase):
         del self.config["mode"]
         self.assertNotIn("native", self.freeze())
 
-    def test_native_reference_pin_excludes_wheels_and_changed_bytes(self):
-        reference = self.root / "reference.json"
-        reference.write_text("{}")
-        native = self.config["native"]
-        native["oci_reference"] = {"path": str(reference), "sha256": manifest_tool.sha256_file(reference)}
-        self.assertEqual(self.freeze()["native"], native)
-        native["wheels"] = [make_wheel(self.root)]
-        with self.assertRaisesRegex(ValueError, "OCI reference"):
-            self.freeze()
-        del native["wheels"]
-        reference.write_text("changed")
-        with self.assertRaisesRegex(ValueError, "OCI reference"):
-            self.freeze()
-
-    def test_shell_controller_excludes_ambient_environment_and_uses_system_python(self):
-        helper = Path(native_lane.__file__).with_name("native_python.sh")
+    def test_shell_controller_excludes_ambient_environment_and_uses_managed_python(self):
+        directory, _ = fake_runtime(self.root)
+        binary = stage_controller(directory, self.state)
+        helper = directory / "native_python.sh"
         probe = self.root / "probe.py"
         probe.write_text("import json, os, sys; print(json.dumps([sys.flags.isolated, sys.flags.no_site,"
                          "os.getenv('VLLM_PLUGINS'), os.getenv('LD_BIND_NOW'), os.getenv('CERT_LANE'), "
                          "any(k.startswith('BASH_FUNC_') for k in os.environ)]))")
-        with patch.dict(os.environ, VLLM_PLUGINS="unreviewed", LD_BIND_NOW="1", CERT_LANE="G1"):
+        with patch.dict(os.environ, VLLM_PLUGINS="unreviewed", LD_BIND_NOW="1", CERT_LANE="G1",
+                        CERT_NATIVE_ROOT=str(self.state)):
             value = subprocess.check_output(["/bin/bash", "-c",
                                              'source "$1"; marker() { :; }; export -f marker; cert_native_python "$2"',
                                              "probe", str(helper), str(probe)], text=True)
@@ -79,57 +71,60 @@ class NativeLaneTests(unittest.TestCase):
             self.assertNotIn("VLLM_PLUGINS", native_lane.lane_environment())
         self.assertEqual(json.loads(value), [1, 1, None, None, "G1", False])
 
-    def test_oci_lane_requires_controller_bootstrap_before_python(self):
-        from test_native_oci_reference import OciFixture
-        import native_oci_reference as oci
-        self.config["native"]["oci_reference"] = {"path": "unused", "sha256": "a" * 64}
-        self.manifest.write_text(json.dumps({"lanes": {"G1": self.config}}))
-        env = {"CERT_MODE": "native", "CERT_MANIFEST": str(self.manifest), "CERT_LANE": "G1",
-               "CERT_NATIVE_ROOT": str(self.state)}
-        def status():
-            return subprocess.run(native_lane.command("status"), env=env, capture_output=True, text=True)
-        def preflight():
-            return subprocess.run(["/bin/bash", "-p", str(native_lane.HERE / "lane-g1.sh"),
-                                   "--candidate", str(self.bin), "--baseline", str(self.bin),
-                                   "--out", str(self.root / "result"), "--manifest", str(self.manifest)],
-                                  env=env, capture_output=True, text=True)
-        self.assertIn("requires the controller bootstrap descriptor", preflight().stderr)
-        missing = status()
-        self.assertNotEqual(missing.returncode, 0)
-        self.assertIn("requires the controller bootstrap descriptor", missing.stderr)
-
-        # The controller's frozen case also requires the guard if the lane
-        # description has lost its OCI declaration.
-        original_lane = self.manifest.read_bytes()
-        self.manifest.write_text(json.dumps({"lanes": {"G1": {"mode": "docker"}}}))
-        frozen = self.root / "frozen-case.json"
-        frozen.write_text(json.dumps({"native_oci_reference": {"bootstrap_sha256": "a" * 64}}))
-        env["CERT_INPUT_MANIFEST"] = str(frozen)
-        self.assertIn("requires the controller bootstrap descriptor", preflight().stderr)
-        del env["CERT_INPUT_MANIFEST"]
-        self.manifest.write_bytes(original_lane)
-
-        fixture = OciFixture(self.root / "isolated")
-        descriptor = self.root / "bootstrap"
-        descriptor.write_bytes(oci.bootstrap_descriptor(fixture.reference))
-        env.update(CERT_NATIVE_BOOTSTRAP=str(descriptor), CERT_NATIVE_BOOTSTRAP_SHA256=oci.hashed(descriptor))
-        altered = fixture.site.parent / "unexpected_module.py"
-        altered.write_text("# extra startup input\n")
-        self.assertIn("standard-library layout mismatch", preflight().stderr)
-        failed = status()
+        with binary.open("ab") as stream:
+            stream.write(b"fixture interpreter change")
+        failed = subprocess.run(["/bin/bash", "-p", str(helper), str(probe)],
+                                env={"CERT_NATIVE_ROOT": str(self.state)}, text=True, capture_output=True)
         self.assertNotEqual(failed.returncode, 0)
-        self.assertIn("standard-library layout mismatch", failed.stderr)
-        altered.unlink()
-        self.assertIn("select exactly one CUDA_VISIBLE_DEVICES", preflight().stderr)
-        launcher = subprocess.run(["/bin/bash", "-p", str(native_lane.HERE / "native_bootstrap.sh"), "--run",
-                                   str(descriptor), env["CERT_NATIVE_BOOTSTRAP_SHA256"],
-                                   str(native_lane.HERE / "case_launcher.py"), "--help"],
-                                  env=env, capture_output=True, text=True)
-        self.assertEqual(launcher.returncode, 0, launcher.stderr)
-        self.assertIn("--manifest", launcher.stdout)
-        control = status()
-        self.assertNotEqual(control.returncode, 0)
-        self.assertIn("missing native ownership record", control.stderr)
+        self.assertIn("interpreter hash mismatch", failed.stderr)
+
+    def test_sut_and_performance_inputs_reach_harness_only(self):
+        directory, _ = fake_runtime(self.root)
+        stage_controller(directory, self.state)
+        keys = ("CERT_SUT", "CERT_SUT_SHA256", "CERT_PERF_SEQUENCE", "PERF_OWNER", "PERF_OFFLINE",
+                "DATASETS_DIR", "TELEMETRY_YAML", "WARMUP", "DURATION", "CERT_G1_ATTEMPT3_EVIDENCE", "CERT_TEST_LLM_BIN")
+        expected = {key: f"fixture-{i}" for i, key in enumerate(keys)}
+        command = ["/bin/bash", "-p", directory / "native_python.sh", "-c",
+                   "import os,json,sys; print(json.dumps({k:os.environ.get(k) for k in sys.argv[1:]}))", *keys]
+        with patch.dict(os.environ, {**expected, "CERT_NATIVE_ROOT": str(self.state)}):
+            self.assertEqual(json.loads(subprocess.check_output(command)), expected)
+            self.assertFalse(set(keys) & native_lane.native_server.server_environment().keys())
+
+    def test_manifest_selects_controller_before_guest_python(self):
+        common = native_lane.HERE / "common.sh"
+        command = ('source "$1"; python3() { echo ambient; return 1; }; '
+                   'cert_native_python() { echo managed; return 1; }; '
+                   'if [[ $3 == absent ]]; then jq() { return 127; }; fi; '
+                   'cert_parse G1 --candidate "$2/bench" --baseline "$2/bench" '
+                   '--out "$2/output-$3" --manifest "$2/lane.json"')
+        def select(mode, tools):
+            self.manifest.write_text(json.dumps({"lanes": {"G1": {"mode": mode, "owner": "native label"}}}, indent=2))
+            return subprocess.run(["/bin/bash", "-p", "-c", command, "_", common, self.root, tools],
+                                  capture_output=True, text=True)
+        self.assertEqual(select("docker", "absent").stdout.strip(), "ambient")
+        self.assertEqual(select("native", "present").stdout.strip(), "managed")
+        missing = select("native", "absent")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertEqual(missing.stdout, "")
+
+    def test_shell_preload_guard_precedes_managed_python(self):
+        directory, _ = fake_runtime(self.root)
+        stage_controller(directory, self.state)
+        helper = directory / "native_python.sh"
+        preload = self.root / "ld.so.preload"
+        helper.write_text(helper.read_text().replace("/etc/ld.so.preload", str(preload)))
+        cmd = ["/bin/bash", "-p", helper, "-c", "print('managed')"]
+        env = {"CERT_NATIVE_ROOT": str(self.state)}
+        self.assertEqual(subprocess.check_output(cmd, env=env, text=True).strip(), "managed")
+        for dangling in (False, True):
+            if dangling:
+                preload.symlink_to("missing")
+            else:
+                preload.touch()
+            result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("system loader preload is present", result.stderr)
+            preload.unlink()
 
     def test_cleanup_rechecks_late_listener_and_defers_publication(self):
         import socket
@@ -140,13 +135,15 @@ class NativeLaneTests(unittest.TestCase):
         # checks the exact engine argv before opening its real socket.
         import test_native_server
         with patch.object(test_native_server, "ENGINE", test_native_server.ENGINE.replace("'model'", "'Qwen/Qwen3-8B'")):
-            self.config["native"]["wheels"] = [make_wheel(self.root)]
-        self.freeze()
+            directory, self.config["native"] = fake_runtime(self.root)
+        controller_python = stage_controller(directory, self.state)
+        self.manifest.write_text(json.dumps({"candidate_sha": REVISION, "candidate_binary_sha256": self.hash,
+                                             "baseline_binary_sha256": self.hash, "lanes": {"G1": self.config}}))
         env = {"CERT_MODE": "native", "CERT_NATIVE_ROOT": str(self.state), "CERT_MANIFEST": str(self.manifest),
                "CERT_MANIFEST_SHA": manifest_tool.sha256_file(self.manifest), "CERT_LANE": "G1",
                "CERT_CANDIDATE": str(self.bin), "CERT_BASELINE": str(self.bin), "CUDA_VISIBLE_DEVICES": "0"}
         def call(action, check=True):
-            return subprocess.run(native_lane.command(action), env={**os.environ, **env}, capture_output=True,
+            return subprocess.run(["/bin/bash", "-p", directory / "native_python.sh", directory / "native_lane.py", action], env={**os.environ, **env}, capture_output=True,
                                   text=True, timeout=60, check=check)
         start = call("start", check=False)
         try:
@@ -169,9 +166,18 @@ class NativeLaneTests(unittest.TestCase):
         call("finish")
         self.assertNotEqual(call("start", check=False).returncode, 0)
         (self.evidence / "cleanup-verified.json").write_text('{"cleanup":"verified"}')
-        result_writer.publish_native(self.root)
+        with self.assertRaisesRegex(ValueError, "missing retained native runtime freeze"):
+            result_writer.publish_native(self.root)
+        import native_binding
+        import native_venv
+        controller_sha = manifest_tool.sha256_file(controller_python)
+        with patch.object(native_binding, "LOCKS", directory / "locks"), patch.object(
+                native_venv, "interpreter_sha256", return_value=controller_sha):
+            binding = native_binding.freeze_runtime(self.config["native"])
+            (self.evidence / "native-freeze.json").write_text(json.dumps({"native_runtime": binding}))
+            result_writer.publish_native(self.root)
         result = json.loads((self.root / "results" / target.name).read_text())
-        self.assertEqual(result["versions"]["native_servers"]["primary-0001"]["source_revision"], REVISION)
+        self.assertEqual(result["versions"]["native_servers"]["primary-0001"]["lock_sha256"], self.config["native"]["lock"]["sha256"])
         self.assertIn("evidence/primary-0001-native-cleanup.json", result["output_hashes"])
         (self.evidence / "primary-0001-native-cleanup.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "cleanup evidence changed"):

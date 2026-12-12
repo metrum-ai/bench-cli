@@ -18,8 +18,7 @@ if __name__ == "__main__":
 import manifest_tool
 import native_server
 ROLES = ("primary", "second", "vlm", "exporter")
-# Native teardown includes a full installed-file verification after termination.
-STOP_TIMEOUT = native_server.OCI_VERIFY_TIMEOUT + 30
+STOP_TIMEOUT = 30
 
 
 def command(action, role="primary"):
@@ -43,9 +42,8 @@ def control(action, state, owner, port):
 
 def control_environment():
     env = native_server.server_environment()
-    for name in ("CERT_NATIVE_OCI_LAYOUT", "CERT_NATIVE_BOOTSTRAP", "CERT_NATIVE_BOOTSTRAP_SHA256", "POD_NAME"):
-        if name in os.environ:
-            env[name] = os.environ[name]
+    if "CERT_NATIVE_ROOT" in os.environ:
+        env["CERT_NATIVE_ROOT"] = os.environ["CERT_NATIVE_ROOT"]
     return env
 
 
@@ -98,7 +96,7 @@ def operate(action, role, root, evidence, config=None):
             launch = ["cargo", "--locked", "xtask", "serve", modality, "start", "--root", str(HERE.parents[2]),
                       "--mode", "native", "--native-config", str(identity), "--native-state-dir", str(state / "server"),
                       "--cert-owner", owner, "--model", binding["model"], "--model-revision", binding["revision"],
-                      "--image", binding["image"], "--port", str(port), "--native-args-json=" + json.dumps(binding["server_flags"]),
+                      "--port", str(port), "--native-args-json=" + json.dumps(binding["server_flags"]),
                       "--notes", "Pinned release certification serving configuration",
                       "--sources", "https://huggingface.co/" + binding["model"],
                       "--no-replace", "--loopback-only", "--hub-cache-only", "--offline"]
@@ -109,7 +107,7 @@ def operate(action, role, root, evidence, config=None):
                 "--", "api", "--bind", "127.0.0.1", "--port", str(port), "--interval", "1", "--processes=false"]
         else:
             launch = control("start", state, owner, port) + [
-                "--config", str(identity), "--image", binding["image"], "--modality", modality,
+                "--config", str(identity), "--modality", modality,
                 "--model", binding["model"], "--revision", binding["revision"], "--", *binding["server_flags"]]
         if os.environ.get("CERT_HF_HUB_CACHE"):
             env.update(HF_HOME=os.environ["CERT_HF_HUB_CACHE"], HF_HUB_CACHE=os.environ["CERT_HF_HUB_CACHE"],

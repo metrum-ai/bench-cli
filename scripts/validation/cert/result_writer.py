@@ -50,17 +50,20 @@ def write_record(root, record):
     native_pending = root / "native-state/pending"
     native_run = ((root / "native-state").is_dir() or (root / "evidence/primary-0001-native-provenance.json").is_file()
                   or os.environ.get("CERT_MODE") == "native")
+    record = enrich(root, record)
     if record["result"] == "PASS" and native_run:
         if not (root / "evidence/cleanup-verified.json").is_file():
             # Publish a native PASS only after all servers have been stopped.
             directory = native_pending
         else:
             record = with_native_receipts(root, record)
+            from execution_evidence import digest
+            record["output_hashes"].update({name: digest(root / name) for name in record["evidence_paths"]
+                                            if name not in record["output_hashes"]})
     directory.mkdir(exist_ok=True)
     target = directory / (case + ".json")
     if target.exists():
         raise FileExistsError("refusing to overwrite an existing case result")
-    record = enrich(root, record)
     content = json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n"
     fd, temporary = tempfile.mkstemp(prefix=".result-", dir=directory)
     try:
@@ -85,6 +88,11 @@ def with_native_receipts(root, record):
     from execution_evidence import digest
     servers = {}
     paths = set(record["evidence_paths"]) | {"evidence/cleanup-verified.json", "evidence/server-stop.txt"}
+    freeze_path = evidence / "native-freeze.json"
+    if not freeze_path.is_file():
+        raise ValueError("missing retained native runtime freeze")
+    binding = json.loads(freeze_path.read_bytes())["native_runtime"]
+    from native_binding import check_generation
     for server in receipt["servers"]:
         generation = server["generation"]
         if not re.fullmatch(r"(primary|second|vlm|exporter)-[0-9]{4}", generation) or generation in servers:
@@ -100,9 +108,8 @@ def with_native_receipts(root, record):
                 or cleanup.get("listening") is not False):
             raise ValueError(f"native process or port cleanup incomplete for {generation}")
         source = json.loads((evidence / f"{generation}-native-provenance.json").read_text())
-        if source.get("verification_method") == "oci_engine_files" or "stop_measurement" in cleanup:
-            from native_oci_reference import check_measurements
-            check_measurements(source, cleanup)
+        if not generation.startswith("exporter-"):
+            check_generation(binding, source)
         servers[generation] = source
     if not any(key.startswith("primary-") for key in servers):
         raise ValueError("native inference server evidence missing")

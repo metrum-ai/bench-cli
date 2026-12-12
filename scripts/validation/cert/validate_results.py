@@ -77,8 +77,8 @@ def check_record(record, candidate, root, as_of):
         if not isinstance(record.get("thresholds"), dict) or not record["thresholds"]:
             raise ValueError("missing thresholds")
         check_evidence(root, record.get("evidence_paths"))
-        import native_controller
-        native_controller.check_result(root, record)
+        from native_binding import check_result
+        check_result(root, record)
         if timestamp(record.get("end_utc")) < timestamp(record.get("start_utc")):
             raise ValueError("end precedes start")
         if timestamp(record["end_utc"]) > as_of:

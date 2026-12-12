@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the native lifecycle against a local wheel and a real process tree."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import hashlib
 import json
 import os
+import shutil
 import select
 from pathlib import Path
 import socket
@@ -13,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import zipfile
 
 import native_server as server
@@ -33,6 +35,8 @@ class Models(BaseHTTPRequestHandler):
 
 def main():
     assert sys.argv[1:4] == ['serve', 'model', '--revision']
+    assert os.environ['VIRTUAL_ENV'] == sys.prefix and os.environ['PATH'].split(os.pathsep)[0] == os.path.join(sys.prefix, 'bin')
+    assert subprocess.check_output(['python', '-c', 'import sys;print(sys.prefix)'], text=True).strip() == sys.prefix
     host = sys.argv[sys.argv.index('--host') + 1]
     port = int(sys.argv[sys.argv.index('--port') + 1])
     subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'], start_new_session=True)
@@ -56,45 +60,84 @@ def make_wheel(root):
     return {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-class NativeTests(unittest.TestCase):
-    def test_image_pin_from_inspected_running_container(self):
-        identity = 'a' * 64
-        config = 'sha256:' + 'b' * 64
-        container = {'Id': identity, 'Image': config, 'State': {'Running': True}}
-        image = {'Id': config, 'RepoDigests': [IMAGE], 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}
-        with patch.object(server, 'container_ids', return_value={identity}), patch.object(Path, 'is_socket', return_value=True):
-            with patch.object(server, 'docker_inspect', side_effect=[container, image]) as inspect:
-                self.assertEqual(server.runtime_image(IMAGE)['image_revision'], REVISION)
-                self.assertEqual([call.args[0] for call in inspect.call_args_list],
-                                 ['/containers/' + identity + '/json', '/images/' + config + '/json'])
-            with patch.object(server, 'docker_inspect', side_effect=[container, {**image, 'RepoDigests': []}]):
-                with self.assertRaisesRegex(ValueError, 'digest mismatch'):
-                    server.runtime_image(IMAGE)
+def fake_runtime(root):
+    """Stage a stand-in for the managed builder. Engine and worker processes are real."""
+    helper = root / 'helpers'
+    helper.mkdir()
+    source = Path(server.__file__).parent
+    for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'manifest_tool.py'):
+        shutil.copy2(source / filename, helper / filename)
+    shutil.copy2(source / 'native_binding.py', helper / 'native_binding.py')
+    (helper / 'locks').mkdir()
+    wheel = make_wheel(root)
+    lock = root / 'requirements.lock'
+    lock.write_text('vllm==1.0 --hash=sha256:' + wheel['sha256'] + '\n')
+    config = {'engine': 'vllm', 'version': '1.0', 'python_version': '3.12.12',
+              'lock': {'path': str(lock), 'sha256': server.file_digest(lock)}}
+    shutil.copy2(lock, helper / 'locks' / lock.name)
+    (helper / 'native_venv.py').write_text("""import hashlib, subprocess, sys, zipfile
+from pathlib import Path
+def interpreter_sha256(version):
+    return hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()
+def locked_packages(lock):
+    return {'vllm':'1.0'}
+def build(directory, config):
+    venv = directory / 'venv'
+    subprocess.run([sys.executable, '-I', '-m', 'venv', '--without-pip', venv], check=True)
+    python = venv / 'bin/python'
+    site = Path(subprocess.check_output([python, '-I', '-c', "import sysconfig;print(sysconfig.get_path('purelib'))"], text=True).strip())
+    wheel, = Path(config['lock']['path']).parent.glob('*.whl')
+    with zipfile.ZipFile(wheel) as archive:
+        archive.extractall(site)
+    entry = venv / 'bin/vllm'
+    entry.touch(mode=0o755)
+    return inspect(directory, config)
+def inspect(directory, config):
+    python = directory / 'venv/bin/python'
+    return {'python': str(python), 'executable': str(directory / 'venv/bin/vllm'), 'engine': config['engine'], 'version': config['version'],
+            'lock_sha256': config['lock']['sha256'], 'python_version': config['python_version'],
+            'interpreter_sha256': hashlib.sha256(python.read_bytes()).hexdigest(), 'installed_distributions': {'vllm':'1.0'}}
+""")
+    return helper, config
 
+
+def stage_controller(helper, state):
+    relative = 'cpython-3.12.12-linux-x86_64-gnu/bin/python3.12'
+    binary = state / '.controller/python' / relative
+    binary.parent.mkdir(parents=True)
+    shutil.copy2(Path(sys.executable).resolve(), binary)
+    # Relocatable interpreters discover their standard library next to the ELF.
+    (binary.parent.parent / 'lib').symlink_to(Path(sys.base_prefix) / 'lib', target_is_directory=True)
+    pin = helper / 'locks/cpython-3.12.12-linux-x86_64.sha256'
+    pin.write_text(f'{server.file_digest(binary)}  {relative}\n')
+    return binary
+
+
+class NativeTests(unittest.TestCase):
     def test_wheel_process_tree_readiness_ownership_and_cleanup(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            pin = make_wheel(root)
+            helper, native = fake_runtime(root)
             config = root / 'config.json'
-            config.write_text(json.dumps({'engine': 'vllm', 'source_revision': REVISION, 'version': '1.0', 'wheels': [pin]}))
+            config.write_text(json.dumps(native))
             with socket.socket() as listener:
                 listener.bind(('127.0.0.1', 0))
                 port = listener.getsockname()[1]
             state = root / 'state'
             def invoke(operation, *extra, owner=OWNER, check=True):
-                return subprocess.run([sys.executable, server.__file__, operation, '--state-dir', state,
+                return subprocess.run([sys.executable, helper / "native_server.py", operation, '--state-dir', state,
                                        '--port', str(port), '--owner', owner, *extra],
                                       capture_output=True, check=check, text=True, timeout=55)
             descriptors = ExitStack()
             self.addCleanup(descriptors.close)
             exited = select.poll()
             launch = invoke('start', '--config', config, '--model', 'model', '--revision', REVISION,
-                            '--modality', 'llm', '--image', IMAGE, '--timeout', '10', '--', check=False)
+                            '--modality', 'llm', '--timeout', '10', '--', check=False)
             try:
                 self.assertEqual(launch.returncode, 0, launch.stderr)
                 receipt = json.loads((state / 'native-provenance.json').read_text())
-                self.assertEqual(receipt['wheel_sha256'], {Path(pin['path']).name: pin['sha256']})
-                self.assertEqual(receipt['source_revision'], REVISION)
+                self.assertEqual(receipt['lock_sha256'], native['lock']['sha256'])
+                self.assertEqual(receipt['interpreter_sha256'], server.file_digest(Path(receipt['python'])))
                 self.assertEqual(receipt['version'], '1.0')
                 self.assertTrue(Path(receipt['executable']).is_file())
                 invoke('status')
@@ -176,35 +219,88 @@ class NativeTests(unittest.TestCase):
                 leader.stdin.close()
                 leader.wait(timeout=5)
 
-    def test_image_generation_uses_the_catalog_engine_and_validates_identity(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            config = Path(temporary) / 'engine.json'
-            config.write_text(json.dumps({'engine': 'vllm-omni', 'version': '1.0', 'source_revision': REVISION}))
-            args = argparse.Namespace(modality='imagegen', config=config, image=IMAGE, model='model',
+    def test_lane_rechecks_one_build_and_refuses_changed_runtime(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            states = [root / generation / 'server' for generation in ('primary-0001', 'primary-0002')]
+            builder = Mock()
+            proof = {'lock_sha256': 'fixture'}
+            builder.build.return_value = builder.inspect.return_value = proof
+            with patch.dict(os.environ, CERT_NATIVE_ROOT=temp), patch.object(server, 'runtime_module', return_value=builder):
+                with ThreadPoolExecutor(2) as pool:
+                    self.assertEqual(list(pool.map(lambda state: server.build_runtime(state, {}), states)), [proof, proof])
+                builder.build.assert_called_once_with(root / 'runtime', {})
+                builder.inspect.assert_called_once_with(root / 'runtime', {})
+                builder.inspect.return_value = {'lock_sha256': 'changed'}
+                with self.assertRaisesRegex(ValueError, 'runtime provenance changed'):
+                    server.build_runtime(states[1], {})
+                self.assertEqual(builder.build.call_count, 1)
+                with self.assertRaisesRegex(ValueError, 'outside its native lane'):
+                    server.build_runtime(root / 'unexpected' / 'server', {})
+
+    def test_lane_resumes_an_interrupted_install_and_rejects_unowned_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            runtime = root / 'runtime'
+            state = root / 'primary-0001/server'
+            builder = Mock()
+            builder.build.return_value = {'lock_sha256': 'fixture'}
+
+            def interrupted(directory, _):
+                directory.mkdir()
+                (directory / 'partial').touch()
+                raise OSError('fixture interrupted')
+            with patch.dict(os.environ, CERT_NATIVE_ROOT=temp), patch.object(server, 'runtime_module', return_value=builder):
+                runtime.mkdir()
+                with self.assertRaisesRegex(ValueError, 'refusing an existing'):
+                    server.build_runtime(state, {})
+                builder.build.assert_not_called()
+                runtime.rmdir()
+                builder.build.side_effect = interrupted
+                with self.assertRaisesRegex(OSError, 'fixture interrupted'):
+                    server.build_runtime(state, {})
+                self.assertTrue((runtime / 'partial').is_file())
+                builder.build.side_effect = None
+                builder.build.return_value = {'lock_sha256': 'fixture'}
+                self.assertEqual(server.build_runtime(state, {}), builder.build.return_value)
+                self.assertFalse((runtime / 'partial').exists())
+
+    def test_engine_identity_and_arguments_checked_before_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = Path(temp)
+            config = state / 'engine.json'
+            config.write_text(json.dumps({'engine': 'vllm-omni'}))
+            args = argparse.Namespace(modality='imagegen', config=config, state_dir=state, model='model',
                                       revision=REVISION, flags=['--omni'], port=8000)
-            identity = {'version': '1.0', 'revisions': [], 'executable': '/fixture/bin/vllm'}
-            with patch.object(server, 'runtime_image', return_value={'image_revision': REVISION}), patch.object(
-                    subprocess, 'check_output', return_value=json.dumps(identity)) as probe:
-                command, provenance = server.server_command(args)
-                self.assertEqual(provenance['engine'], 'vllm-omni')
-                self.assertEqual(probe.call_args.args[0][-1], 'vllm-omni')
-                self.assertEqual(command[-9:], ['serve', 'model', '--revision', REVISION, '--host', '127.0.0.1',
-                                                '--port', '8000', '--omni'])
-                probe.return_value = json.dumps({**identity, 'version': '2.0'})
-                with self.assertRaisesRegex(ValueError, 'version mismatch'):
-                    server.server_command(args)
-            with patch.object(server, 'runtime_image', return_value={'image_revision': '0' * 40}), patch.object(
-                    subprocess, 'check_output', return_value=json.dumps(identity)):
-                with self.assertRaisesRegex(ValueError, 'source revision'):
+            with patch.object(server, 'build_runtime', return_value={'python': '/fixture/venv/bin/python'}) as build:
+                cmd, _ = server.server_command(args)
+                self.assertEqual(cmd[-9:], ['serve', 'model', '--revision', REVISION, '--host', '127.0.0.1',
+                                             '--port', '8000', '--omni'])
+                build.assert_called_once_with(state, {'engine': 'vllm-omni'})
+                for flags, error in (([], 'requires --omni'), (['--omni', '--port=9000'], 'pinned field')):
+                    args.flags = flags
+                    with self.assertRaisesRegex(ValueError, error):
+                        server.server_command(args)
+                self.assertEqual(build.call_count, 1)
+                args.modality = 'llm'
+                with self.assertRaisesRegex(ValueError, 'does not match modality'):
                     server.server_command(args)
 
-    def test_wrong_wheel_rejected_before_install(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            pin = make_wheel(root)
-            with self.assertRaisesRegex(ValueError, 'hash mismatch'):
-                server.wheel_python([{**pin, 'sha256': '0' * 64}], root)
-            self.assertFalse((root / 'venv').exists())
+    def test_ambient_engine_environment_is_not_inherited(self):
+        unsafe = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "VLLM_PLUGINS")
+        with patch.dict(os.environ, {**dict.fromkeys(unsafe, "fixture"), "CUDA_VISIBLE_DEVICES": "0"}):
+            env = server.server_environment()
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "0")
+        self.assertFalse(set(unsafe) & env.keys())
+
+    def test_loader_preload_prevents_build(self):
+        binary = Path(sys.executable)
+        args = argparse.Namespace(modality='exporter', binary=binary, sha256=server.file_digest(binary), flags=[])
+        command, _ = server.server_command(args)
+        self.assertEqual(command, [str(binary.resolve())])
+        with patch.object(os.path, 'lexists', return_value=True):
+            with self.assertRaisesRegex(ValueError, 'system loader preload'):
+                server.server_command(args)
 
 
 if __name__ == '__main__':

@@ -30,6 +30,12 @@ def preflight(manifest):
     require_python()
     if not re.fullmatch(r"[a-f0-9]{40}", manifest.get("candidate_sha", "")):
         raise ValueError("candidate_sha must be a full commit")
+    if "lane_manifest" in manifest:
+        lane = json.loads(pinned(manifest["lane_manifest"]).read_bytes()).get("lanes", {}).get(manifest.get("lane"), {})
+        if lane.get("mode") == "native" or "native_runtime" in manifest:
+            from native_binding import freeze_runtime
+            if lane.get("mode") != "native" or manifest.get("native_runtime") != freeze_runtime(lane["native"]):
+                raise ValueError("native runtime differs from the frozen lane")
     binary = pinned(manifest["candidate"], True)
     _, validation_binary = build_roles.check_manifest(manifest)
     import generated_inputs
@@ -165,11 +171,6 @@ def run_case(manifest_path, manifest, case):
     try:
         import generated_inputs
         generated_inputs.reject_orphan_runtime(manifest)
-        if 'native_oci_reference' in manifest:
-            import native_controller
-            lane = json.loads(pinned(manifest['lane_manifest']).read_bytes())['lanes'][manifest['lane']]
-            frozen = manifest.get('parent_structural_manifest')
-            native_controller.verify(case, pinned(frozen) if frozen else Path(manifest_path), lane)
         if 'generated_inputs' in manifest:
             import runtime_inputs
             if 'generated_bindings' not in manifest:
@@ -252,10 +253,6 @@ def main():
     args = parser.parse_args()
     frozen = args.manifest.read_bytes()
     manifest = json.loads(frozen)
-    if "native_oci_reference" in manifest:
-        expected = manifest["native_oci_reference"]["bootstrap_sha256"]
-        if not sys.flags.isolated or not sys.flags.no_site or os.environ.get("CERT_NATIVE_BOOTSTRAP_VERIFIED") != expected:
-            raise ValueError("launch the native OCI case with its controller bootstrap")
     cases = preflight(manifest)
     selected = args.case or cases
     if set(selected) - set(cases):

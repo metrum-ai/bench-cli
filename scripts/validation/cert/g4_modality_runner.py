@@ -91,7 +91,8 @@ def run(args, config):
     prompt = pinned_file(config['prompt_sets'], 'vlm')
     image_prompts(prompt, image)
     vlm = config['vlm']
-    if (vlm.get('model') != 'Qwen/Qwen3-VL-8B-Thinking' or not manifest_tool.IMAGE.fullmatch(vlm.get('image', ''))
+    if (vlm.get('model') != 'Qwen/Qwen3-VL-8B-Thinking'
+            or (config.get('mode') != 'native' or 'image' in vlm) and not manifest_tool.IMAGE.fullmatch(vlm.get('image', ''))
             or not manifest_tool.REV.fullmatch(vlm.get('revision', ''))):
         raise ValueError('pinned thinking-capable Qwen3-VL-8B model and image required')
     flags = vlm.get('server_flags')

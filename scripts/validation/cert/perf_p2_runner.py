@@ -37,7 +37,7 @@ def main():
     try:
         manifest, config = manifest_tool.load_manifest(args.manifest, 'P2', args.candidate, args.baseline,
                                                        os.environ['CUDA_VISIBLE_DEVICES'])
-        if manifest['candidate_sha'] != args.sha or config['model'] != args.model or config['revision'] != args.revision or config['image'] != args.image:
+        if manifest['candidate_sha'] != args.sha or config['model'] != args.model or config['revision'] != args.revision or config.get('image', '') != args.image:
             raise ValueError('manifest identity differs from invocation')
         noise = config.get('noise_floor')
         noise_copy = None

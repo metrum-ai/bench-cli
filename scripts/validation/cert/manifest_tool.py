@@ -68,33 +68,13 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
     if mode == "native":
         native = config.get("native")
         expected_engine = "vllm-omni" if lane == "L4" else "vllm"
-        if (not isinstance(native, dict) or native.get("engine") != expected_engine
-                or not isinstance(native.get("version"), str) or not native["version"].strip()
-                or not REV.fullmatch(str(native.get("source_revision", "")))
-                or set(native) - {"engine", "version", "source_revision", "wheels", "oci_reference"}):
-            raise ValueError("native lane requires pinned engine, version and source revision")
-        if "oci_reference" in native:
-            pin = native["oci_reference"]
-            if ("wheels" in native or not isinstance(pin, dict) or set(pin) != {"path", "sha256"}
-                    or not isinstance(pin["path"], str) or not Path(pin["path"]).is_absolute()
-                    or not SHA.fullmatch(str(pin["sha256"])) or sha256_file(pin["path"]) != pin["sha256"]):
-                raise ValueError("invalid or inconsistent native OCI reference pin")
-        if "wheels" in native:
-            wheels = native["wheels"]
-            if not isinstance(wheels, list) or not wheels:
-                raise ValueError("native wheel set must be nonempty")
-            seen = set()
-            for wheel in wheels:
-                if not isinstance(wheel, dict) or set(wheel) != {"path", "sha256"}:
-                    raise ValueError("invalid native wheel pin")
-                path = Path(wheel["path"])
-                if (not path.is_absolute() or path.suffix != ".whl" or path.name in seen
-                        or not SHA.fullmatch(str(wheel["sha256"])) or sha256_file(path) != wheel["sha256"]):
-                    raise ValueError("invalid, duplicate or changed native wheel")
-                seen.add(path.name)
+        from native_binding import freeze_runtime
+        if not isinstance(native, dict) or native.get("engine") != expected_engine:
+            raise ValueError("native engine does not match the lane")
+        freeze_runtime(native)
     elif "native" in config:
         raise ValueError("native engine declaration requires native mode")
-    if not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"]):
+    if (mode == "docker" or "image" in config) and (not isinstance(config.get("image"), str) or not IMAGE.fullmatch(config["image"])):
         raise ValueError("server image must be pinned by sha256 digest")
     if not isinstance(config.get("model"), str) or not MODEL.fullmatch(config["model"]):
         raise ValueError("model must be an explicit repository identifier")
@@ -144,7 +124,7 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
                   "--default-chat-template-kwargs", '{"enable_thinking": false}']
         extra = ["--compilation-config", '{"cudagraph_mode":"PIECEWISE"}'] if lane == "P2" else []
         if (config["model"] != expected_model or config["revision"] != expected_revision or config["port"] != 8000
-                or config["image"] != "vllm/vllm-openai@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"
+                or mode == "docker" and config["image"] != "vllm/vllm-openai@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"
                 or flags != common + extra + ["--no-enable-prefix-caching"]):
             raise ValueError("27B server identity and flags must match the unchanged performance spec")
         archive = config.get("baseline_asset", {})
@@ -325,6 +305,8 @@ def main():
                                      os.environ.get("CUDA_VISIBLE_DEVICES"))
         if args.field == "mode":
             value = config.get("mode", "docker")
+        elif args.field == "image":
+            value = config.get("image", "")
         elif args.field == "candidate_sha":
             value = data[args.field]
         elif args.field == "prompt_default":

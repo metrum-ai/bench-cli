@@ -32,26 +32,16 @@ def compare_bundle(root, case, lane, model_tag, manifest, manifest_hash, candida
     if (versions.get('manifest_sha256') != manifest_hash or versions.get('candidate_binary_sha256') != manifest['candidate_binary_sha256']
             or versions.get('baseline_binary_sha256') != manifest['baseline_binary_sha256'] or versions.get('baseline_release') != perf_baseline.RELEASE_TAG
             or versions.get('model') != config['model'] or versions.get('model_revision') != config['revision']
-            or versions.get('server_image') != config['image']):
+            or versions.get('server_image') != config.get('image', '')):
         raise ValueError(f'{case} frozen identity mismatch')
     if config.get('mode') == 'native':
         checked = result_writer.with_native_receipts(root, record)
         if (checked['versions'] != versions or set(checked['evidence_paths']) != set(record['evidence_paths'])
                 or (lane == 'P1' and 'exporter-0001' not in versions['native_servers'])):
             raise ValueError(f'{case} missing native server or exporter evidence')
-        server = versions['native_servers']['primary-0001']
         identity = config['native']
-        if any(server.get(key) != identity[key] for key in ('engine', 'version', 'source_revision')):
-            raise ValueError(f'{case} native engine identity mismatch')
-        if 'wheels' in identity:
-            wheels = {Path(pin['path']).name: pin['sha256'] for pin in identity['wheels']}
-            if server.get('wheel_sha256') != wheels:
-                raise ValueError(f'{case} native wheel set mismatch')
-        elif 'oci_reference' in identity:
-            import native_controller
-            native_controller.check_result(root, record, required=True)
-        elif server.get('runtime_image_digest') != config['image'].partition('@')[2]:
-            raise ValueError(f'{case} native image digest mismatch')
+        from native_binding import check_result, freeze_runtime
+        check_result(root, record, expected=freeze_runtime(identity))
     perf = root / 'evidence/perf'
     models = json.loads((perf / 'models.json').read_text(encoding='utf-8'))
     if config['model'] not in {item.get('id') for item in models.get('data', []) if isinstance(item, dict)}:

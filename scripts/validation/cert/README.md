@@ -35,13 +35,6 @@ inputs prevent PASS; failed attempts retain actual/null hashes with explicit
 JSON report/sheet rows; it never constructs a PASS for a missing result. Full
 catalog acceptance still requires `validate_results.py`.
 
-For native OCI runs, set `CERT_NATIVE_CONTROLLER_RECEIPTS` on the reporting
-host to the original controller directory kept separately from the run. It
-contains the authenticated per-case launch receipts and their frozen OCI
-reference files. Both report commands verify every inference generation
-against those inputs, including secondary servers, VLM servers and restarts.
-See the controller setup in [Serving](../../../docs/SERVING.md).
-
 Append phase observations at the actual event, never reconstruct them later:
 
 ```sh
@@ -398,50 +391,37 @@ does not identify confidential text.
 
 ## Native serving
 
-Set `mode` in the chosen lane of the frozen server manifest. The default is
-`docker`. A native lane retains the same model, revision, prompt hashes, server
-flags, isolation requirements and benchmark criteria. The native declaration
-below illustrates an image-backed vLLM lane. Use the image digest, package
-version and source revision verified for the release.
+Set `mode` to `native` in the chosen lane of the frozen server manifest.
+The default is `docker`. Both modes use the catalog model, model revision,
+prompt hashes, serving flags, isolation requirements and benchmark criteria.
 
-```json
-{
-  "mode": "native",
-  "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
-  "native": {
-    "engine": "vllm",
-    "version": "0.30.0",
-    "source_revision": "ced6857afa0ea7b2e3f0846a62e1394e90f15607"
-  }
-}
+The native declaration identifies the engine and its package version, the
+managed CPython patch version, and a file pin for the committed wheel lock.
+For example, a vLLM lane uses `engine: vllm`, `version: 0.30.0` and
+`python_version: 3.12.12`. Set `lock.path` to the lock's absolute path and
+`lock.sha256` to the SHA-256 of those exact bytes. The catalog's vLLM-Omni 0.30.0 image-generation stack depends on
+`openai-whisper>=20250625`, which currently has no compatible wheel on the
+approved indices. Use Docker for L4 until the complete official wheel set is
+available and a reviewed Omni lock can be committed.
+
+For a frozen case, invoke the launcher with the managed controller. Use an
+absolute, private controller state directory. For example:
+
+```sh
+cert_dir="$PWD/scripts/validation/cert"
+CERT_NATIVE_ROOT="$PWD/controller-state" /bin/bash -p "$cert_dir/native_python.sh" \
+  "$cert_dir/case_launcher.py" --manifest "$FREEZE" --case BC-PERF-001
 ```
 
-For L4 select `vllm-omni` and include the catalog's Omni server flags. For a
-wheel install, add a nonempty `wheels` list under `native` with one absolute
-`path` and lowercase 64-character `sha256` per wheel. Stage all dependencies
-before freeze. Preserve the wheel bytes until the run is final. For a container without
-a runtime inspection endpoint, use a pinned `native.oci_reference` object
-containing the absolute reference `path` and its SHA-256. Generate the
-reference before provisioning or launching the host. The checked-in
-[native vLLM 0.30.0 reference](references/vllm-0.30.0-linux-amd64.json)
-inventories the example digest on Linux amd64. Its two executable `.pth` files
-and Debian `sitecustomize.py` have pinned paths and content hashes. Each
-server receipt records these and the entry-point metadata hashes under
-`allowed_hooks`. Generate references with `native_oci_reference.py` against the complete OCI
-layout. Supply the first image layer's digest. Pass `--native-oci-layout` to
-`freeze_case.py` to independently reproduce the version 5 reference. Generate the companion
-descriptor using `--bootstrap-out`. Set `CERT_NATIVE_BOOTSTRAP` to the staged
-descriptor and `CERT_NATIVE_BOOTSTRAP_SHA256` to its controller-pinned digest.
-The shell guard checks the interpreter and its initial library paths before
-Python starts. The isolated verifier checks every measured import root and
-enumerates plugins using the serving path. Keep the per-distribution RECORD hashes,
-environment inventory and independent runtime receipt with the result.
+To update the wheel lock for a new engine version, follow the
+[lock regeneration instructions](locks/README.md).
 
-For environments that expose current-container runtime metadata, a filtered local
-Docker inspection socket can provide read access to the current container and
-its image. A Kubernetes pod can read its own running container status using
-its service account. The image digest and kernel-observed container ID must
-match the runtime response.
+The launcher installs managed CPython and creates a fresh venv per lane.
+Restarts share that lane's runtime only after rechecking its identity and
+installed inventory.
+The package installer verifies wheel hashes and dependencies. Setup checks
+the actual environment and records the interpreter path, interpreter digest,
+lock digest and installed engine version. Worker processes use the same venv.
 
 Run each case with the normal launcher. Each native server generation records
 its own provenance and cleanup receipt in the evidence directory. The historical

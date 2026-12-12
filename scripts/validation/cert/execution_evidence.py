@@ -125,19 +125,20 @@ def enrich(root, record):
             nested_pins(selected, "lane." + lane)
         else:
             nested_pins(lane_manifest, "lane")
-    oci_case = isinstance(selected, dict) and 'oci_reference' in selected.get('native', {})
-    if oci_case and not os.environ.get("CERT_INPUT_MANIFEST"):
-        integrity_errors.append("native OCI execution requires a frozen case manifest")
+    native_case = isinstance(selected, dict) and selected.get('mode') == 'native'
+    if native_case and not os.environ.get("CERT_INPUT_MANIFEST"):
+        integrity_errors.append("native execution requires a frozen case manifest")
     if os.environ.get("CERT_INPUT_MANIFEST"):
         manifest = load("execution_manifest", os.environ["CERT_INPUT_MANIFEST"])
         if manifest is not None:
-            if oci_case or 'native_oci_reference' in manifest:
+            if native_case or 'native_runtime' in manifest:
                 try:
-                    import native_controller
+                    from native_binding import freeze_runtime
                     path = manifest.get('parent_structural_manifest', {}).get('path', os.environ['CERT_INPUT_MANIFEST'])
                     frozen = Path(path).read_bytes()
-                    if manifest.get('native_oci_reference') != json.loads(frozen).get('native_oci_reference'):
-                        raise ValueError('execution manifest changed frozen native OCI reference')
+                    binding = freeze_runtime(selected['native'])
+                    if manifest.get('native_runtime') != binding or json.loads(frozen).get('native_runtime') != binding:
+                        raise ValueError('execution manifest changed frozen native runtime')
                     retained = root / 'evidence/native-freeze.json'
                     retained.parent.mkdir(parents=True, exist_ok=True)
                     if not retained.resolve().is_relative_to(root) or retained.is_symlink():
@@ -148,13 +149,13 @@ def enrich(root, record):
                     except FileExistsError:
                         if retained.read_bytes() != frozen:
                             raise ValueError('retained native freeze differs from execution input')
-                    _, hashes = native_controller.verify(record['ID'], retained, selected)
-                    inputs.update(hashes)
+                    inputs['native_lock'] = binding['lock_sha256']
+                    inputs['native_freeze'] = digest(retained)
                     key = 'evidence/native-freeze.json'
-                    output[key] = hashes['native_freeze']
+                    output[key] = inputs['native_freeze']
                     record = {**record, 'evidence_paths': list(dict.fromkeys([*record['evidence_paths'], key]))}
                 except (OSError, TypeError, KeyError, ValueError) as exc:
-                    integrity_errors.append(f'native OCI freeze: {exc}')
+                    integrity_errors.append(f'native runtime freeze: {exc}')
             if manifest.get("candidate_sha") != record["candidate_sha"]:
                 integrity_errors.append("execution manifest candidate mismatch")
             if os.environ.get("CERT_CASE_ID") != record["ID"]:
