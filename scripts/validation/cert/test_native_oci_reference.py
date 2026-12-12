@@ -86,14 +86,16 @@ class OciFixture:
         alias.symlink_to(self.interpreter.name)
         files.extend([self.interpreter, alias])
         library = Path(sysconfig.get_path('stdlib'))
-        modules = list(library.glob('*.py'))
-        for package in ('ctypes', 'collections', 'concurrent', 'email', 'encodings', 'http', 'importlib', 'json',
-                        'logging', 'multiprocessing', 're', 'urllib', 'xml', 'zipfile', 'tomllib'):
-            modules.extend((library / package).rglob('*.py'))
+        modules = []
+        # Modules move between single files and packages across Python releases.
+        # Keep the interpreter's own library layout while isolating third-party code.
+        excluded = {'site-packages', 'dist-packages', 'test', 'tests', '__pycache__', 'lib-dynload'}
+        for directory, subdirs, names in os.walk(library):
+            subdirs[:] = [name for name in subdirs if name not in excluded]
+            modules.extend(Path(directory) / name for name in names
+                           if name.endswith('.py') and name not in {'sitecustomize.py', 'usercustomize.py'})
         modules.extend(Path(sysconfig.get_config_var('DESTSHARED')).glob('*.so'))
         for source in modules:
-            if source.name == 'sitecustomize.py' or 'test' in source.parts or 'tests' in source.parts:
-                continue
             target = self.site.parent / source.relative_to(library)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
