@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import hashlib
 import json
+import ctypes
 import os
 import shutil
 import select
@@ -145,7 +146,8 @@ class NativeTests(unittest.TestCase):
                 owned = server.processes(record)
                 self.assertGreaterEqual(len(owned), 3)
                 for pid in owned:
-                    fd = os.pidfd_open(pid)
+                    fd = ctypes.CDLL(None).pidfd_open(pid, 0)
+                    self.assertGreaterEqual(fd, 0)
                     descriptors.callback(os.close, fd)
                     exited.register(fd, select.POLLIN)
                 self.assertEqual(exited.poll(0), [])

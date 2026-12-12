@@ -215,6 +215,22 @@ def allocate_cgroup(owner):
         raise
 
 
+def signal_owned_worker(pid, sig, record):
+    # Managed CPython can omit its pidfd bindings even on Linux hosts that
+    # support them. Use libc so the identity check and signal share one handle.
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.pidfd_open(pid, 0)
+    if fd < 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+    try:
+        if pid in processes(record) and libc.pidfd_send_signal(fd, sig, None, 0) < 0:
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error))
+    finally:
+        os.close(fd)
+
+
 def terminate(record, abrupt=False):
     for sig in ((signal.SIGKILL,) if abrupt else (signal.SIGTERM, signal.SIGKILL)):
         pids = processes(record)
@@ -226,12 +242,7 @@ def terminate(record, abrupt=False):
         while pids and time.monotonic() < deadline:
             for pid in pids - {record['pid']}:
                 with contextlib.suppress(ProcessLookupError):
-                    descriptor = os.pidfd_open(pid)
-                    try:
-                        if pid in processes(record):
-                            signal.pidfd_send_signal(descriptor, sig)
-                    finally:
-                        os.close(descriptor)
+                    signal_owned_worker(pid, sig, record)
             time.sleep(.1)
             pids = processes(record)
     remaining = sorted(processes(record))

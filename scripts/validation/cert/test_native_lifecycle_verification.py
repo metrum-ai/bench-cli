@@ -33,7 +33,12 @@ class SessionReuseTests(unittest.TestCase):
                         record = {"pid": replacement.pid, "start_ticks": old_ticks - 1,
                                   "port": sock.getsockname()[1], "cgroup": None}
                         self.assertEqual(server.processes(record), {old.pid})
-                        server.terminate(record)
+                        # The pinned managed CPython omits both optional bindings.
+                        with patch.object(server.os, "pidfd_open", create=True,
+                                          side_effect=AttributeError("pidfd_open")), \
+                             patch.object(server.signal, "pidfd_send_signal", create=True,
+                                          side_effect=AttributeError("pidfd_send_signal")):
+                            server.terminate(record)
                     self.assertIsNotNone(old.poll())
                     self.assertIsNone(replacement.poll())
                 finally:
