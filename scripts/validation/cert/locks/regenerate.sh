@@ -20,7 +20,9 @@ run_uv() {
 run_uv python install 3.12.12 --no-bin
 (cd "$work/python" && sha256sum --check "$locks/cpython-3.12.12-linux-x86_64.sha256")
 interpreter="$work/python/cpython-3.12.12-linux-x86_64-gnu/bin/python3.12"
-echo "vllm==$version" > "$work/requirements.in"
+# Resolve the compiler, headers and device libraries from one CUDA toolkit
+# release. FlashInfer compiles its sampling kernel during server warm-up.
+printf '%s\n' "vllm==$version" 'cuda-toolkit[nvcc,cccl]==13.0.3' > "$work/requirements.in"
 run_uv pip compile "$work/requirements.in" --python "$interpreter" \
     --python-platform x86_64-manylinux_2_35 --only-binary=:all: \
     --default-index https://pypi.org/simple --generate-hashes --no-header --no-annotate \

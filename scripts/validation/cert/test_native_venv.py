@@ -13,6 +13,16 @@ from unittest.mock import patch
 import native_venv as runtime
 
 
+class ReleasedLockTests(unittest.TestCase):
+    def test_flashinfer_jit_toolchain_matches_cuda_runtime_headers(self):
+        lock = runtime.LOCKS / 'vllm-0.30.0-cp312-linux-x86_64.txt'
+        pins = runtime.locked_packages(lock)
+        release = pins['nvidia-cuda-runtime'].split('.')[:2]
+        for component in ('nvidia-cuda-nvcc', 'nvidia-cuda-crt', 'nvidia-cuda-cccl', 'nvidia-nvvm'):
+            with self.subTest(component=component):
+                self.assertEqual(pins[component].split('.')[:2], release)
+
+
 class ManagedVenvTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

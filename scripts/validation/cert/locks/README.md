@@ -5,6 +5,8 @@
 
 The vLLM 0.30.0 lock targets CPython 3.12.12 on Linux x86_64 with glibc 2.35 or newer. It resolves exclusively against the official PyPI index. Every requirement has an exact version and SHA-256 hashes. The installer accepts binary wheels only. The managed Python pin identifies the interpreter ELF from uv's CPython distribution. Both generation and installation were exercised with uv 0.13.10.
 
+FlashInfer compiles sampling kernels when vLLM warms up. The resolver requests the `nvcc` and `cccl` extras from NVIDIA's CUDA toolkit for the CUDA release used by Torch. This keeps the compiler, device libraries and headers on the same release. When changing CUDA versions, update this requirement and verify that the installed compiler can build the FlashInfer sampling kernels for the target GPU architecture.
+
 To generate the vLLM lock for a release, run this command from the repository root on Linux x86_64. Replace the version with the desired release.
 
 ```bash
