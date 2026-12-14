@@ -31,6 +31,7 @@ case "$event" in
             ;;
           *)
             case "$path" in
+              external-docs/static/schemas/parquet/*) rust=true; break ;;
               docs/*|external-docs/*) ;;
               *) rust=true; break ;;
             esac

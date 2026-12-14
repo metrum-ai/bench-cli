@@ -28,6 +28,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Parser, Debug)]
 #[command(author, version, about = "A tool for benchmarking audio transcription APIs", long_about = None)]
 struct Args {
+    #[command(flatten)]
+    output: metrum_ai_bench::parquet_output::OutputArgs,
     #[arg(long, help = "Print version information and exit")]
     version_only: bool,
 
@@ -303,6 +305,7 @@ async fn make_request(
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let mut args = Args::parse();
+    args.output.load_config()?;
     // Agent/CI preset (#303): expand before anything reads the gate flags.
     args.common.apply_ci_safety_preset();
 
@@ -1184,6 +1187,14 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         .with_observed_concurrency(Some(inflight_tracker.snapshot()));
     if let Err(e) = sink.write(&shared_summary) {
         warn!("Failed to write summary JSONL: {e}");
+    }
+    if let Some(export) = args.output.export("asr", &run_id) {
+        export.modality(
+            &records,
+            &shared_summary,
+            args.telemetry.ndjson.as_deref(),
+            None,
+        )?;
     }
     shared_summary.print_console();
     telemetry_verdict?;

@@ -46,6 +46,8 @@ impl std::fmt::Display for MetrumAiBenchLLMMode {
 #[derive(Parser, Debug)]
 #[command(author, version, about = "A tool for load testing AI models", long_about = None)]
 struct Args {
+    #[command(flatten)]
+    output: metrum_ai_bench::parquet_output::OutputArgs,
     #[arg(long, help = "Print version information and exit")]
     version_only: bool,
 
@@ -589,6 +591,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
 
     let mut args = Args::parse();
+    args.output.load_config()?;
     // Agent/CI preset (#303): expand before anything reads the gate flags.
     args.common.apply_ci_safety_preset();
     if args.ttft_fallback.is_some()
@@ -1592,6 +1595,16 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         );
     if let Err(e) = sink.write(&run_summary) {
         warn!("Failed to write summary JSONL: {e}");
+    }
+    if let Some(export) = args.output.export("llm", &run_id) {
+        export.modality(
+            &records,
+            &run_summary,
+            args.telemetry.ndjson.as_deref(),
+            args.sse_trace_first_n
+                .map(|_| std::path::PathBuf::from(format!("{}.sse-trace.jsonl", args.data_log)))
+                .as_deref(),
+        )?;
     }
     run_summary.print_console();
     let truncated = run_summary.ttft_coverage.reasoning_truncated;

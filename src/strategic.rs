@@ -1516,7 +1516,7 @@ struct CsvBenchRecord {
     usage_completion_tokens_present: Option<bool>,
 }
 
-struct CsvRow<'a>(&'a BenchRecord);
+pub(crate) struct CsvRow<'a>(pub(crate) &'a BenchRecord);
 
 impl Serialize for CsvRow<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {

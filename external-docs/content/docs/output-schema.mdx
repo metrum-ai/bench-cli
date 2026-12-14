@@ -177,3 +177,38 @@ Select the Draft 2020-12 schema matching the emitted version. For telemetry, the
 - [metrum-ai-bench.summary.v3](https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench.summary.v3.schema.json)
 - [metrum-ai-bench-imagegen.request.v1](https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-imagegen.request.v1.schema.json)
 - [metrum-ai-bench-imagegen.summary.v1](https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-imagegen.summary.v1.schema.json)
+
+## Partitioned Parquet output
+
+Add `--output-format parquet --output-dir results` to a modality or strategic benchmark to write Parquet alongside its usual JSON, JSONL and CSV outputs. The default format is `json`. The default Parquet directory is `parquet`. An output YAML file can set `output_format: parquet` and `output_dir: results`. Pass it with `--output-config path.yaml`. Explicit command-line settings take precedence.
+
+Files use Zstandard compression and the layout `results/<table>/modality=<m>/run_id=<id>/part-0.parquet`. Each has a physical `run_id` string column and a `schema_version` file metadata entry. Use separate globs per table. The strategic modality is its endpoint kind (`chat`, `embeddings`, `rerank`, `vlm`, `asr`, or `imagegen`). Each `cross_run` aggregate receives its own ID and records the IDs of its contributing runs in `member_run_ids`.
+
+Counts are signed 64-bit integers. Durations use the units in their JSON field names and double precision. Absolute timestamps use UTC microseconds. The `scheduled_unix_ns` and `sent_unix_ns` columns retain their CSV names and convert nanoseconds to UTC timestamps by truncating submicrosecond precision. Relative nanosecond offsets such as `t_ns` remain integers. Optional fields use SQL NULL, including omitted empty collections. Structs, maps and arrays occupy JSON-annotated binary columns with UTF-8 JSON values. Strategic request `itl_s` retains its CSV semicolon-separated representation.
+
+Provenance records the package version, available source revision, input and output schema IDs, endpoint labels, model, earliest send and latest completion. Runs without telemetry, SSE traces or a declared SUT omit the corresponding optional datasets. Each telemetry row represents one captured metric sample, including its source, relative timestamp, labels and unit.
+
+### Loading into DuckDB, Iceberg and Delta
+
+Read a table across runs in DuckDB with Hive partition discovery.
+
+```sql
+SELECT modality, run_id, count(*) AS requests, avg(latency_s) AS mean_latency_s
+FROM read_parquet('results/request/modality=*/run_id=*/*.parquet', hive_partitioning=true)
+GROUP BY modality, run_id;
+```
+
+For Apache Iceberg, first create an Iceberg table in the consumer's Spark catalog with matching columns and partitioning. Register compatible existing files through the catalog's `system.add_files` procedure or read them with Spark and append to the table. For Delta Lake, read each dataset root with `spark.read.parquet("results/request")` and write it to a separate Delta table with `.write.format("delta").mode("append").saveAsTable("bench.requests")`. Configure catalogs, table permissions and write transactions in the consuming system.
+
+### Column manifests
+
+- [cross_run columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/cross_run.json)
+- [provenance columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/provenance.json)
+- [request columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/request.json)
+- [sse_trace columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/sse_trace.json)
+- [strategic_points columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_points.json)
+- [strategic_report columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_report.json)
+- [strategic_requests columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_requests.json)
+- [summary columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/summary.json)
+- [sut columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/sut.json)
+- [telemetry columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/telemetry.json)

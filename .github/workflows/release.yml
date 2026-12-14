@@ -474,6 +474,7 @@ jobs:
             *.sha256
             *.sigstore.json
             *.cdx.json
+            external-docs/static/schemas/parquet/*.json
             metrum-ai-bench-cli-docs-versions.json
 
   crates-io:

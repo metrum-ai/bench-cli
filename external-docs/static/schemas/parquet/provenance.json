@@ -1,0 +1,39 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "provenance",
+  "schema_version": "metrum-ai-bench-cli.provenance.v1",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "tool_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "git_sha": {
+      "type": "string",
+      "nullable": true
+    },
+    "schema_versions": {
+      "type": "json",
+      "nullable": false
+    },
+    "endpoint": {
+      "type": "json",
+      "nullable": true
+    },
+    "model": {
+      "type": "string",
+      "nullable": true
+    },
+    "started_at": {
+      "type": "timestamp",
+      "nullable": true
+    },
+    "completed_at": {
+      "type": "timestamp",
+      "nullable": true
+    }
+  }
+}

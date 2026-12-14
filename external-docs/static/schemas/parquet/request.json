@@ -1,0 +1,191 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "request",
+  "schema_version": "metrum-ai-bench-cli.request.v5",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "schema_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "seq": {
+      "type": "int64",
+      "nullable": false
+    },
+    "phase": {
+      "type": "string",
+      "nullable": false
+    },
+    "endpoint": {
+      "type": "string",
+      "nullable": false
+    },
+    "started_at": {
+      "type": "timestamp",
+      "nullable": false
+    },
+    "completed_at": {
+      "type": "timestamp",
+      "nullable": false
+    },
+    "send_offset_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "scheduled_offset_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "queue_delay_s": {
+      "type": "double",
+      "nullable": false
+    },
+    "latency_s": {
+      "type": "double",
+      "nullable": false
+    },
+    "first_byte_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "connect_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "connection_reused": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "dns_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "bytes_sent": {
+      "type": "int64",
+      "nullable": true
+    },
+    "receive_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "bytes_received": {
+      "type": "int64",
+      "nullable": true
+    },
+    "chunks_received": {
+      "type": "int64",
+      "nullable": true
+    },
+    "ttft_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_visible_answer_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "outcome": {
+      "type": "string",
+      "nullable": true
+    },
+    "answer_completed": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "ttft_source": {
+      "type": "string",
+      "nullable": true
+    },
+    "prefill_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "decode_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "decode_tok_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "first_reasoning_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_first_any_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "finish_reason": {
+      "type": "string",
+      "nullable": true
+    },
+    "itl_s": {
+      "type": "json",
+      "nullable": true
+    },
+    "in_flight_at_send": {
+      "type": "int64",
+      "nullable": true
+    },
+    "prompt_tokens": {
+      "type": "int64",
+      "nullable": false
+    },
+    "completion_tokens": {
+      "type": "int64",
+      "nullable": false
+    },
+    "total_tokens": {
+      "type": "int64",
+      "nullable": false
+    },
+    "reasoning_tokens": {
+      "type": "int64",
+      "nullable": true
+    },
+    "visible_completion_tokens": {
+      "type": "int64",
+      "nullable": true
+    },
+    "tokenized_prompt_tokens": {
+      "type": "int64",
+      "nullable": true
+    },
+    "tokenized_completion_tokens": {
+      "type": "int64",
+      "nullable": true
+    },
+    "usage_missing": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "usage_prompt_tokens_present": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "usage_completion_tokens_present": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "modality_metrics": {
+      "type": "json",
+      "nullable": true
+    },
+    "modality_labels": {
+      "type": "json",
+      "nullable": true
+    },
+    "error": {
+      "type": "json",
+      "nullable": true
+    },
+    "partial": {
+      "type": "boolean",
+      "nullable": false
+    }
+  }
+}

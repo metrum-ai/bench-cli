@@ -1,0 +1,55 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "telemetry",
+  "schema_version": "metrum-ai-bench-cli.telemetry.v3",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "t_ns": {
+      "type": "int64",
+      "nullable": false
+    },
+    "src": {
+      "type": "string",
+      "nullable": false
+    },
+    "metric": {
+      "type": "string",
+      "nullable": false
+    },
+    "labels": {
+      "type": "json",
+      "nullable": true
+    },
+    "value": {
+      "type": "double",
+      "nullable": false
+    },
+    "unit": {
+      "type": "string",
+      "nullable": false
+    },
+    "mtype": {
+      "type": "string",
+      "nullable": false
+    },
+    "scrape_ms": {
+      "type": "double",
+      "nullable": false
+    },
+    "raw": {
+      "type": "double",
+      "nullable": true
+    },
+    "boundary": {
+      "type": "string",
+      "nullable": true
+    },
+    "kind": {
+      "type": "string",
+      "nullable": false
+    }
+  }
+}

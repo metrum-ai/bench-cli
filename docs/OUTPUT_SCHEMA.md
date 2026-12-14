@@ -643,3 +643,140 @@ Select the Draft 2020-12 schema matching the emitted version. For telemetry, the
 | [metrum-ai-bench.summary.v3](../external-docs/static/schemas/metrum-ai-bench.summary.v3.schema.json) | attempted, completion_tokens_per_second, completion_tokens_source, config, coordinated_omission_latency_s, environment, error_rate, errors, errors_by_type, goodput, itl_s, latency_s, partial, per_endpoint, pooled_mixture, requests_per_second, schema_version, successes, sut, throughput_bins_rps, tpot_s, ttft_s, usage_missing_count, window_seconds |
 | [metrum-ai-bench-imagegen.request.v1](../external-docs/static/schemas/metrum-ai-bench-imagegen.request.v1.schema.json) | attempts, completed_at, endpoint_name, endpoint_url, error_message, error_type, http_status, image_artifacts, latency_ms, model, n_requested, n_returned, prompt_id, prompt_sha256, request_id, response_bytes, response_format, scenario, schema_version, seed, size, started_at, status, tool |
 | [metrum-ai-bench-imagegen.summary.v1](../external-docs/static/schemas/metrum-ai-bench-imagegen.summary.v1.schema.json) | artifacts, completed_at, duration_seconds, endpoints, environment, errors, failed_requests, image_bytes, images_generated, images_per_second, images_requested, latency_ms, model, partial, pooled_mixture, request_count, requests_per_second, scenario, schema_version, started_at, success_rate, successful_requests, timeout_requests, tool, tool_version |
+
+## Partitioned Parquet output
+
+Add `--output-format parquet --output-dir results` to a modality or strategic benchmark to write Parquet alongside its usual JSON, JSONL and CSV outputs. The default format is `json`. The default Parquet directory is `parquet`. An output YAML file can set `output_format: parquet` and `output_dir: results`. Pass it with `--output-config path.yaml`. Explicit command-line settings take precedence.
+
+Files use Zstandard compression and the layout `results/<table>/modality=<m>/run_id=<id>/part-0.parquet`. Each has a physical `run_id` string column and a `schema_version` file metadata entry. Use separate globs per table. The strategic modality is its endpoint kind (`chat`, `embeddings`, `rerank`, `vlm`, `asr`, or `imagegen`). Each `cross_run` aggregate receives its own ID and records the IDs of its contributing runs in `member_run_ids`.
+
+Counts are signed 64-bit integers. Durations use the units in their JSON field names and double precision. Absolute timestamps use UTC microseconds. The `scheduled_unix_ns` and `sent_unix_ns` columns retain their CSV names and convert nanoseconds to UTC timestamps by truncating submicrosecond precision. Relative nanosecond offsets such as `t_ns` remain integers. Optional fields use SQL NULL, including omitted empty collections. Structs, maps and arrays occupy JSON-annotated binary columns with UTF-8 JSON values. Strategic request `itl_s` retains its CSV semicolon-separated representation.
+
+Provenance records the package version, available source revision, input and output schema IDs, endpoint labels, model, earliest send and latest completion. Runs without telemetry, SSE traces or a declared SUT omit the corresponding optional datasets. Each telemetry row represents one captured metric sample, including its source, relative timestamp, labels and unit.
+
+### Loading into DuckDB, Iceberg and Delta
+
+Read a table across runs in DuckDB with Hive partition discovery.
+
+```sql
+SELECT modality, run_id, count(*) AS requests, avg(latency_s) AS mean_latency_s
+FROM read_parquet('results/request/modality=*/run_id=*/*.parquet', hive_partitioning=true)
+GROUP BY modality, run_id;
+```
+
+For Apache Iceberg, first create an Iceberg table in the consumer's Spark catalog with matching columns and partitioning. Register compatible existing files through the catalog's `system.add_files` procedure or read them with Spark and append to the table. For Delta Lake, read each dataset root with `spark.read.parquet("results/request")` and write it to a separate Delta table with `.write.format("delta").mode("append").saveAsTable("bench.requests")`. Configure catalogs, table permissions and write transactions in the consuming system.
+
+### Column manifests
+
+The writer reads the same manifests published with the docs. In the tables below, a trailing `?` marks a nullable column. Each table lists every column.
+
+#### cross_run
+
+Schema version `metrum-ai-bench-cli.cross-run.v1`. [Column manifest](../external-docs/static/schemas/parquet/cross_run.json)
+
+| Type | Columns |
+| --- | --- |
+| json | `completion_tokens_per_second`, `completion_tokens_per_second_ci95`, `member_run_ids`, `requests_per_second`, `requests_per_second_ci95` |
+| string | `run_id`, `schema_version` |
+| int64 | `runs` |
+
+#### provenance
+
+Schema version `metrum-ai-bench-cli.provenance.v1`. [Column manifest](../external-docs/static/schemas/parquet/provenance.json)
+
+| Type | Columns |
+| --- | --- |
+| timestamp | `completed_at`?, `started_at`? |
+| json | `endpoint`?, `schema_versions` |
+| string | `git_sha`?, `model`?, `run_id`, `tool_version` |
+
+#### request
+
+Schema version `metrum-ai-bench-cli.request.v5`. [Column manifest](../external-docs/static/schemas/parquet/request.json)
+
+| Type | Columns |
+| --- | --- |
+| boolean | `answer_completed`?, `connection_reused`?, `partial`, `usage_completion_tokens_present`?, `usage_missing`, `usage_prompt_tokens_present`? |
+| int64 | `bytes_received`?, `bytes_sent`?, `chunks_received`?, `completion_tokens`, `in_flight_at_send`?, `prompt_tokens`, `reasoning_tokens`?, `seq`, `tokenized_completion_tokens`?, `tokenized_prompt_tokens`?, `total_tokens`, `visible_completion_tokens`? |
+| timestamp | `completed_at`, `started_at` |
+| double | `connect_s`?, `decode_s`?, `decode_tok_s`?, `dns_s`?, `first_byte_s`?, `first_reasoning_s`?, `latency_s`, `prefill_s`?, `queue_delay_s`, `receive_s`?, `scheduled_offset_s`?, `send_offset_s`?, `ttft_first_any_s`?, `ttft_s`?, `ttft_visible_answer_s`? |
+| string | `endpoint`, `finish_reason`?, `outcome`?, `phase`, `run_id`, `schema_version`, `ttft_source`? |
+| json | `error`?, `itl_s`?, `modality_labels`?, `modality_metrics`? |
+
+#### sse_trace
+
+Schema version `metrum-ai-bench-cli.sse-trace.v1`. [Column manifest](../external-docs/static/schemas/parquet/sse_trace.json)
+
+| Type | Columns |
+| --- | --- |
+| json | `events` |
+| string | `phase`, `run_id`, `schema_version` |
+| int64 | `seq` |
+
+#### strategic_points
+
+Schema version `metrum-ai-bench-cli.strategic.v3`. [Column manifest](../external-docs/static/schemas/parquet/strategic_points.json)
+
+| Type | Columns |
+| --- | --- |
+| int64 | `answered_requests`, `completion_tokens_total`?, `connections_reused`?, `errors`, `n`, `observed_reasoning_tokens_total`?, `observed_visible_completion_tokens_total`?, `prompt_tokens_total`?, `reasoning_tokens_total`?, `ttft_approx_count`?, `users_meeting_user_tps`?, `visible_completion_tokens_total`? |
+| double | `answered_requests_per_second`?, `completion_tokens_per_second`?, `connection_reuse_rate`?, `cost_per_million_output_tokens`?, `error_rate`?, `goodput`?, `input_tokens_per_second`?, `legacy_success_completion_tokens_per_second`?, `load`, `non_reasoning_completion_tokens_per_second`?, `p50_s`?, `p95_s`?, `p99_s`?, `throughput`?, `total_tokens_per_second`?, `users_at_slo`?, `validity_rate`? |
+| json | `bytes_received`, `bytes_sent`, `chunks_received`, `config`?, `connect_s`, `decode_s`, `decode_tok_s`, `dns_s`, `effective_concurrency`, `effective_decode_concurrency`, `effective_decode_throughput`, `effective_prefill_concurrency`, `effective_prefill_throughput`, `fallback_ttft_s`, `first_byte_s`, `first_reasoning_s`, `image_digests`?, `isl_osl`?, `isl_tokens`, `latency_s`, `modality_metrics`?, `observed_concurrency`?, `observed_reasoning_tokens`, `observed_visible_completion_tokens`, `osl_tokens`, `prefill_s`, `prefill_tps_per_user`, `queue_delay_s`, `reasoning_tokens`, `receive_s`, `slo_thresholds_s`?, `time_to_second_token_s`, `tokens_in_flight`, `ttft_coverage`, `ttft_first_any_s`, `ttft_s`, `ttft_visible_answer_s`, `user_tps`, `visible_completion_tokens` |
+| boolean | `goodput_equals_throughput`, `p99_unreliable` |
+| string | `run_id`, `ttft_warning`? |
+
+#### strategic_report
+
+Schema version `metrum-ai-bench-cli.strategic.v3`. [Column manifest](../external-docs/static/schemas/parquet/strategic_report.json)
+
+| Type | Columns |
+| --- | --- |
+| json | `config`, `environment`, `knee`?, `knee_detection`, `points`, `server_metrics`, `sut`? |
+| int64 | `dropped_telemetry_rows` |
+| string | `html_report`, `ndjson`?, `records_csv`, `run_id`, `schema_version`, `tool_version` |
+| boolean | `partial` |
+
+#### strategic_requests
+
+Schema version `metrum-ai-bench-cli.strategic.v3`. [Column manifest](../external-docs/static/schemas/parquet/strategic_requests.json)
+
+| Type | Columns |
+| --- | --- |
+| boolean | `answer_completed`?, `connection_reused`?, `success`, `usage_completion_tokens_present`?, `usage_missing`, `usage_prompt_tokens_present`?, `valid`?, `warmup` |
+| int64 | `bytes_received`?, `bytes_sent`?, `chunks_received`?, `in_flight_at_send`?, `input_tokens`, `output_tokens`, `reasoning_tokens`?, `seq`, `turn`? |
+| double | `connect_s`?, `decode_s`?, `decode_tok_s`?, `dns_s`?, `first_byte_s`?, `first_reasoning_s`?, `latency_s`, `prefill_s`?, `queue_delay_s`, `receive_s`?, `send_offset_s`?, `service_latency_s`, `stage`, `ttft_first_any_s`?, `ttft_s`?, `ttft_visible_answer_s`? |
+| string | `endpoint`, `error`?, `itl_s`, `outcome`?, `run_id`, `session_id`?, `ttft_source`? |
+| unix_ns_as_timestamp | `scheduled_unix_ns`, `sent_unix_ns` |
+
+#### summary
+
+Schema version `metrum-ai-bench-cli.summary.v5`. [Column manifest](../external-docs/static/schemas/parquet/summary.json)
+
+| Type | Columns |
+| --- | --- |
+| int64 | `answered_requests`, `attempted`, `completion_tokens_total`?, `connections_reused`?, `errors`, `observed_reasoning_tokens_total`?, `observed_visible_completion_tokens_total`?, `prompt_tokens_total`?, `reasoning_tokens_total`?, `successes`, `ttft_approx_count`?, `usage_missing_count`, `visible_completion_tokens_total`? |
+| double | `answered_requests_per_second`?, `completion_tokens_per_second`?, `connection_reuse_rate`?, `cost_per_million_output_tokens`?, `error_rate`, `input_tokens_per_second`?, `legacy_success_completion_tokens_per_second`?, `non_reasoning_completion_tokens_per_second`?, `price_per_hour`?, `requests_per_second`?, `total_tokens_per_second`?, `window_seconds` |
+| json | `bytes_received`, `bytes_sent`, `chunks_received`, `config`?, `connect_s`, `coordinated_omission_latency_s`, `decode_s`, `decode_tok_s`, `dns_s`, `effective_concurrency`, `effective_decode_concurrency`, `effective_decode_throughput`, `effective_prefill_concurrency`, `effective_prefill_throughput`, `environment`, `errors_by_type`, `fallback_ttft_s`, `first_byte_s`, `first_reasoning_s`, `goodput`, `isl_osl`?, `isl_tokens`, `itl_s`, `latency_s`, `observed_concurrency`?, `observed_reasoning_tokens`, `observed_visible_completion_tokens`, `osl_tokens`, `per_endpoint`, `prefill_s`, `prefill_tps_per_user`, `queue_delay_s`, `reasoning_tokens`, `receive_s`, `sut`?, `telemetry`?, `throughput_bins_rps`, `time_to_second_token_s`, `tokens_in_flight`, `tpot_s`, `ttft_coverage`, `ttft_first_any_s`, `ttft_s`, `ttft_visible_answer_s`, `user_tps`, `visible_completion_tokens` |
+| string | `completion_tokens_source`?, `isl_tokens_source`?, `osl_tokens_source`?, `price_provenance`?, `run_id`, `schema_version`, `ttft_warning`? |
+| boolean | `partial`, `pooled_mixture` |
+
+#### sut
+
+Schema version `metrum-ai-bench-cli.summary.v5`. [Column manifest](../external-docs/static/schemas/parquet/sut.json)
+
+| Type | Columns |
+| --- | --- |
+| json | `cost`?, `extra`?, `field_provenance`?, `gpu`?, `model`?, `runtime`? |
+| string | `cpu`?, `driver_version`?, `host_os`?, `name`?, `notes`?, `provenance`, `run_id`, `vendor`? |
+| int64 | `memory_gb`? |
+
+#### telemetry
+
+Schema version `metrum-ai-bench-cli.telemetry.v3`. [Column manifest](../external-docs/static/schemas/parquet/telemetry.json)
+
+| Type | Columns |
+| --- | --- |
+| string | `boundary`?, `kind`, `metric`, `mtype`, `run_id`, `src`, `unit` |
+| json | `labels`? |
+| double | `raw`?, `scrape_ms`, `value` |
+| int64 | `t_ns` |

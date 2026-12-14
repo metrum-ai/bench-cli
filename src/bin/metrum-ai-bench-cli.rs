@@ -208,7 +208,13 @@ fn argument_value(args: &[OsString], name: &str) -> Option<String> {
         })
 }
 
-fn append_cross_run(path: &str, seed: u64, expected_runs: usize) -> anyhow::Result<()> {
+fn append_cross_run(
+    path: &str,
+    seed: u64,
+    expected_runs: usize,
+    binary: &str,
+    args: &[OsString],
+) -> anyhow::Result<()> {
     let text = std::fs::read_to_string(path)?;
     let summaries: Vec<serde_json::Value> = text
         .lines()
@@ -238,6 +244,30 @@ fn append_cross_run(path: &str, seed: u64, expected_runs: usize) -> anyhow::Resu
     let mut file = std::fs::OpenOptions::new().append(true).open(path)?;
     serde_json::to_writer(&mut file, &aggregate)?;
     file.write_all(b"\n")?;
+    let mut output = metrum_ai_bench::parquet_output::OutputArgs {
+        output_format: argument_value(args, "--output-format")
+            .map(|name| {
+                <metrum_ai_bench::parquet_output::OutputFormat as clap::ValueEnum>::from_str(
+                    &name, false,
+                )
+                .map_err(anyhow::Error::msg)
+            })
+            .transpose()?,
+        output_dir: argument_value(args, "--output-dir").map(PathBuf::from),
+        output_config: argument_value(args, "--output-config").map(PathBuf::from),
+    };
+    output.load_config()?;
+    let id = metrum_ai_bench::unique_id::generate_uuid();
+    if let Some(export) = output.export(binary.trim_start_matches("metrum-ai-bench-cli-"), &id) {
+        export.cross_run(
+            aggregate,
+            summaries
+                .iter()
+                .rev()
+                .map(|s| &s["config"]["run_id"])
+                .collect(),
+        )?;
+    }
     Ok(())
 }
 
@@ -257,7 +287,7 @@ fn dispatch(binary: &str, mut args: Vec<OsString>) -> Result<ExitCode, String> {
     }
     if runs > 1 {
         let path = data_log.ok_or_else(|| "--runs requires --data-log".to_string())?;
-        append_cross_run(&path, seed, runs as usize)
+        append_cross_run(&path, seed, runs as usize, binary, &args)
             .map_err(|error| format!("cross-run aggregation failed: {error}"))?;
     }
     Ok(ExitCode::SUCCESS)

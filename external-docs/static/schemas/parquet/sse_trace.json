@@ -1,0 +1,27 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "sse_trace",
+  "schema_version": "metrum-ai-bench-cli.sse-trace.v1",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "schema_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "seq": {
+      "type": "int64",
+      "nullable": false
+    },
+    "phase": {
+      "type": "string",
+      "nullable": false
+    },
+    "events": {
+      "type": "json",
+      "nullable": false
+    }
+  }
+}

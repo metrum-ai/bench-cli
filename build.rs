@@ -3,7 +3,46 @@
 
 //! Capture the rustc version used for this build (no wall-clock datetime).
 
+fn git(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git").args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8(output.stdout).ok()?.trim().to_string())
+}
+
+fn source_revision() -> Option<String> {
+    let package_stamp = std::path::Path::new(".cargo_vcs_info.json");
+    if package_stamp.exists() {
+        println!("cargo:rerun-if-changed={}", package_stamp.display());
+        let stamp: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(package_stamp).ok()?).ok()?;
+        return stamp["git"]["sha1"].as_str().map(str::to_owned);
+    }
+    if !std::path::Path::new(".git").exists() {
+        return None;
+    }
+    // Track HEAD in detached checkouts and the branch ref in worktrees.
+    for reference in [
+        Some("HEAD".to_owned()),
+        git(&["symbolic-ref", "-q", "HEAD"]),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Some(path) = git(&["rev-parse", "--git-path", &reference]) {
+            println!("cargo:rerun-if-changed={path}");
+        }
+    }
+    git(&["rev-parse", "HEAD"])
+}
+
 fn main() {
+    if let Some(sha) = source_revision()
+        .filter(|sha| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    {
+        println!("cargo:rustc-env=BENCH_BUILD_GIT_SHA={sha}");
+    }
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
     let output = std::process::Command::new(&rustc)
         .arg("--version")

@@ -1,0 +1,175 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "strategic_requests",
+  "schema_version": "metrum-ai-bench-cli.strategic.v3",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "seq": {
+      "type": "int64",
+      "nullable": false
+    },
+    "stage": {
+      "type": "double",
+      "nullable": false
+    },
+    "endpoint": {
+      "type": "string",
+      "nullable": false
+    },
+    "scheduled_unix_ns": {
+      "type": "unix_ns_as_timestamp",
+      "nullable": false
+    },
+    "sent_unix_ns": {
+      "type": "unix_ns_as_timestamp",
+      "nullable": false
+    },
+    "latency_s": {
+      "type": "double",
+      "nullable": false
+    },
+    "queue_delay_s": {
+      "type": "double",
+      "nullable": false
+    },
+    "service_latency_s": {
+      "type": "double",
+      "nullable": false
+    },
+    "first_byte_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "connect_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_source": {
+      "type": "string",
+      "nullable": true
+    },
+    "prefill_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "decode_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "decode_tok_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "itl_s": {
+      "type": "string",
+      "nullable": false
+    },
+    "in_flight_at_send": {
+      "type": "int64",
+      "nullable": true
+    },
+    "success": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "valid": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "input_tokens": {
+      "type": "int64",
+      "nullable": false
+    },
+    "output_tokens": {
+      "type": "int64",
+      "nullable": false
+    },
+    "session_id": {
+      "type": "string",
+      "nullable": true
+    },
+    "turn": {
+      "type": "int64",
+      "nullable": true
+    },
+    "error": {
+      "type": "string",
+      "nullable": true
+    },
+    "warmup": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "first_reasoning_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "reasoning_tokens": {
+      "type": "int64",
+      "nullable": true
+    },
+    "connection_reused": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "dns_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "bytes_sent": {
+      "type": "int64",
+      "nullable": true
+    },
+    "receive_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "bytes_received": {
+      "type": "int64",
+      "nullable": true
+    },
+    "chunks_received": {
+      "type": "int64",
+      "nullable": true
+    },
+    "send_offset_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_first_any_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_visible_answer_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "outcome": {
+      "type": "string",
+      "nullable": true
+    },
+    "answer_completed": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "usage_missing": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "usage_prompt_tokens_present": {
+      "type": "boolean",
+      "nullable": true
+    },
+    "usage_completion_tokens_present": {
+      "type": "boolean",
+      "nullable": true
+    }
+  }
+}
