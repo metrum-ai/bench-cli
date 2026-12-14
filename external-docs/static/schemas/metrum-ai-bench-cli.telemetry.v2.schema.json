@@ -1,7 +1,7 @@
 {
   "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.telemetry.v2.schema.json",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.telemetry.v2.schema.json",
   "oneOf": [
     {
       "type": "object",
