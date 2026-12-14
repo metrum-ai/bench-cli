@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Metrum AI, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+pub mod analytics_report;
 pub mod args_common;
 pub mod asr;
 pub mod chat_stream;

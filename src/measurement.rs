@@ -9,6 +9,23 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Mean post-first-token interval per output token, using the send clock.
+pub(crate) fn tpot_s(service_s: f64, ttft_s: Option<f64>, tokens: u64) -> Option<f64> {
+    let generation_s = (service_s - ttft_s?).max(0.0);
+    if tokens <= 1 || generation_s == 0.0 {
+        return None;
+    }
+    Some(generation_s / (tokens - 1) as f64)
+}
+
+/// Output tokens per send-to-completion second, including time to first token.
+pub(crate) fn user_tps(success: bool, service_s: f64, tokens: u64) -> Option<f64> {
+    if !success || tokens == 0 || service_s <= 0.0 {
+        return None;
+    }
+    Some(tokens as f64 / service_s)
+}
+
 /// Where a recorded TTFT came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

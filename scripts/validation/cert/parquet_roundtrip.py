@@ -22,6 +22,7 @@ CONTRACTS = ROOT / "external-docs/static/schemas/parquet"
 
 # Keep these immutable for a published version; a changed physical schema needs a new entry.
 COLUMN_HASHES = {
+    ('analytics', 'metrum-ai-bench-cli.analytics.v1'): '87169f2895ffb19daeecc52917e3ac4291231e4ea96c36151b09e440df102e37',
     ('cross_run', 'metrum-ai-bench-cli.cross-run.v1'): '7ec6ddbfc8ef2a8feb5773c59a27c57769521ad3ff5558d1a0adb3856d3bb953',
     ('provenance', 'metrum-ai-bench-cli.provenance.v1'): 'b783622fe084bdee06bf998a9bad5044145e52d357cd28aff459af14bab3dcdc',
     ('request', 'metrum-ai-bench-cli.request.v5'): '606682f21390d0ae7308518a720d632ff6d1580fe5f4b744b34b0bce818ba535',
@@ -192,6 +193,17 @@ def test_runs(work, output, args_file, metric_port, dummy, bindir):
         compare(output, "strategic_points", "chat", run_id, report["points"])
         with csv_path.open() as stream:
             compare(output, "strategic_requests", "chat", run_id, list(csv.DictReader(stream)))
+        sweep = work / "sweep.json"
+        sweep.write_bytes(run.stdout)
+        manifest = work / "analytics.json"
+        manifest.write_text(json.dumps({"runs": [{"strategic_report": str(sweep), "requests_csv": str(csv_path),
+                                                   "telemetry": str(ndjson), "context":{"reasoning_enabled":False, "cache_hit_share":0.0}}]}))
+        analysis = subprocess.run([bindir / "metrum-ai-bench-cli", "analytics", "--manifest", manifest,
+                                   "--output-format", "parquet", "--output-dir", output],
+                                  cwd=work, stdout=subprocess.PIPE, check=True)
+        document = json.loads(analysis.stdout)
+        assert len(document["points"]) == len(report["points"]) and document["points"][0]["run_id"] == run_id
+        compare(output, "analytics", "analytics", document["run_id"], [document])
         data = work / "cross-run.jsonl"
         subprocess.run([bindir / "metrum-ai-bench-cli", "llm", *shared, "--runs", "2",
                         "--scenario", "cross-run", "--prompts", ROOT / "test-data/llm-hi.jsonl",

@@ -175,20 +175,12 @@ impl BenchRecord {
 
     /// N-1 TPOT: `(service_latency - ttft) / (output_tokens - 1)`.
     pub fn tpot_s(&self) -> Option<f64> {
-        let ttft = self.ttft_s?;
-        let gen = (self.service_latency_s - ttft).max(0.0);
-        if self.output_tokens <= 1 || gen == 0.0 {
-            return None;
-        }
-        Some(gen / (self.output_tokens - 1) as f64)
+        crate::measurement::tpot_s(self.service_latency_s, self.ttft_s, self.output_tokens)
     }
 
     /// Output tokens per second for this in-flight user/stream.
     pub fn user_tps(&self) -> Option<f64> {
-        if !self.success || self.output_tokens == 0 || self.service_latency_s <= 0.0 {
-            return None;
-        }
-        Some(self.output_tokens as f64 / self.service_latency_s)
+        crate::measurement::user_tps(self.success, self.service_latency_s, self.output_tokens)
     }
 
     /// Fill prefill/decode proxies from TTFT, connect, and token counts.
@@ -932,6 +924,32 @@ pub fn summarize_stage_with_options(
         image_digests: None,
         config,
     }
+}
+
+/// Mark the observed throughput/interactivity Pareto frontier of a concurrency sweep.
+/// Both coordinates increase with performance. Tied points share frontier membership.
+pub fn throughput_interactivity_frontier(coordinates: &[(f64, f64)]) -> Vec<bool> {
+    let mut indices: Vec<_> = (0..coordinates.len())
+        .filter(|&i| coordinates[i].0.is_finite() && coordinates[i].1.is_finite())
+        .collect();
+    indices.sort_by(|&a, &b| {
+        coordinates[b]
+            .0
+            .total_cmp(&coordinates[a].0)
+            .then_with(|| coordinates[b].1.total_cmp(&coordinates[a].1))
+    });
+    let mut optimal = vec![false; coordinates.len()];
+    let mut highest_throughput = f64::NEG_INFINITY;
+    for ties in indices.chunk_by(|a, b| coordinates[*a] == coordinates[*b]) {
+        let throughput = coordinates[ties[0]].1;
+        if throughput > highest_throughput {
+            for &index in ties {
+                optimal[index] = true;
+            }
+            highest_throughput = throughput;
+        }
+    }
+    optimal
 }
 
 /// Minimum number of measured sweep stages (stages with a p95) before a knee

@@ -212,3 +212,7 @@ For Apache Iceberg, first create an Iceberg table in the consumer's Spark catalo
 - [summary columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/summary.json)
 - [sut columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/sut.json)
 - [telemetry columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/telemetry.json)
+
+## Compare completed workloads
+
+Use `metrum-ai-bench-cli analytics --manifest analysis.json` to compute a workload-contextual report from captured request logs or strategic sweep output. The CLI and MCP `analyze_runs` tool share the report. Add `--output-format parquet --output-dir lake` to write its typed Parquet envelope. The report includes chart-ready frontier, latency, load, and power series and computes cost only from explicitly supplied prices. [Analytics v1 schema](https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.analytics.v1.schema.json)

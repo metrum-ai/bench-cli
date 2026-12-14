@@ -359,6 +359,11 @@ impl Export<'_> {
         }),ndjson)
     }
 
+    pub fn analytics(mut self, report: &Value) -> Result<()> {
+        self.write(contract!("analytics"), [Ok(report.clone())])?;
+        self.publish()
+    }
+
     pub fn cross_run(mut self, mut aggregate: Value, member_runs: Vec<&Value>) -> Result<()> {
         aggregate["member_run_ids"] = json!(member_runs);
         self.write(contract!("cross_run"), [Ok(aggregate)])?;

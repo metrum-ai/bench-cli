@@ -124,6 +124,14 @@ enum Commands {
         #[arg(long)]
         notes: Option<String>,
     },
+    /// Analyze completed modality runs or strategic sweeps.
+    Analytics {
+        /// JSON manifest listing run data, groups, telemetry and analysis options.
+        #[arg(long)]
+        manifest: PathBuf,
+        #[command(flatten)]
+        output: metrum_ai_bench::parquet_output::OutputArgs,
+    },
     /// Compare two or more strategic sweep summaries or request CSVs.
     Compare {
         /// Strategic stdout JSON files (`points[]`) and/or request CSVs.
@@ -451,6 +459,28 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Commands::Analytics {
+            manifest,
+            mut output,
+        } => {
+            let result = (|| -> anyhow::Result<()> {
+                output.load_config()?;
+                let report = metrum_ai_bench::analytics_report::from_manifest(&manifest)?;
+                if let Some(export) = output.export("analytics", report["run_id"].as_str().unwrap())
+                {
+                    export.analytics(&report)?;
+                }
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                Ok(())
+            })();
+            match result {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(err) => {
+                    eprintln!("analytics failed: {err}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Commands::Selftest => match serde_json::to_string_pretty(&environment()) {
             Ok(value) => {
                 println!("{value}");

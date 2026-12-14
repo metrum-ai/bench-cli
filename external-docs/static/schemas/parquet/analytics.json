@@ -1,0 +1,23 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "analytics",
+  "schema_version": "metrum-ai-bench-cli.analytics.v1",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "schema_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "points": {
+      "type": "json",
+      "nullable": false
+    },
+    "overview": {
+      "type": "json",
+      "nullable": false
+    }
+  }
+}

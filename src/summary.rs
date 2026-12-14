@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Metrum AI, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
+pub mod analytics;
+pub mod efficiency;
+
 use crate::args_common::EffectiveCommonArgs;
 use crate::concurrency::ObservedConcurrency;
 use crate::isl_osl::IslOslValidation;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Compare two or more strategic sweep summaries or request CSVs.
+pub mod analytics;
 
 use crate::strategic::{stage_window_seconds, summarize_stage, BenchRecord, SweepPoint};
 use crate::summary::SloConfig;
@@ -236,12 +237,7 @@ pub fn compare_runs(runs: &[LabeledRun]) -> Result<CompareReport> {
                 }
                 if index > 0 {
                     if let (Some(base), Some(v)) = (baseline_val, value) {
-                        let delta = v - base;
-                        let pct = if base.abs() > f64::EPSILON {
-                            Some(delta / base * 100.0)
-                        } else {
-                            None
-                        };
+                        let (delta, pct) = change_from_baseline(v, base);
                         row.insert(format!("delta_{}_vs_{}", run.label, baseline), json!(delta));
                         row.insert(
                             format!("pct_{}_vs_{}", run.label, baseline),
@@ -271,6 +267,12 @@ pub fn compare_runs(runs: &[LabeledRun]) -> Result<CompareReport> {
             .collect(),
         stages,
     })
+}
+
+fn change_from_baseline(candidate: f64, baseline: f64) -> (f64, Option<f64>) {
+    let delta = candidate - baseline;
+    let percent = (baseline.abs() > f64::EPSILON).then(|| delta / baseline * 100.0);
+    (delta, percent)
 }
 
 fn metric_value(point: &ComparePoint, name: &str) -> Option<f64> {

@@ -450,20 +450,12 @@ impl RequestRecord {
     }
 
     pub fn tpot_s(&self) -> Option<f64> {
-        let ttft = self.ttft_s?;
-        let gen = (self.latency_s - ttft).max(0.0);
-        if self.completion_tokens <= 1 || gen == 0.0 {
-            return None;
-        }
-        Some(gen / (self.completion_tokens - 1) as f64)
+        crate::measurement::tpot_s(self.latency_s, self.ttft_s, self.completion_tokens)
     }
 
     /// Output tokens per second for this request (`completion_tokens / latency_s`).
     pub fn user_tps(&self) -> Option<f64> {
-        if !self.is_success() || self.completion_tokens == 0 || self.latency_s <= 0.0 {
-            return None;
-        }
-        Some(self.completion_tokens as f64 / self.latency_s)
+        crate::measurement::user_tps(self.is_success(), self.latency_s, self.completion_tokens)
     }
 }
 
