@@ -117,6 +117,14 @@ class FeatureCoverageTests(unittest.TestCase):
                        "--candidate-sha", sha, "--selection", str(path), "--catalog", str(catalog),
                        "--milestone", str(release / "milestone.json"),
                        "--coverage", str(release / "feature-coverage.json")]
+            # Exercise the open-issue control against a copy of the reviewed export.
+            opened = feature_coverage.read(release / "milestone.json")
+            for issue in opened["issues"]:
+                if issue["number"] in (490, 491, 572):
+                    issue["state"] = "open"
+            open_path = Path(tmp) / "open.json"
+            open_path.write_text(json.dumps(opened))
+            command[command.index("--milestone") + 1] = str(open_path)
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("open milestone issues require reviewed deferral: #490, #491, #572", result.stderr)
@@ -134,14 +142,8 @@ class FeatureCoverageTests(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn(f"unmapped milestone issues: #{number}", result.stderr)
 
-            # Simulate a future, fully closed milestone only in the test directory.
             command[-1] = str(release / "feature-coverage.json")
-            closed = feature_coverage.read(release / "milestone.json")
-            for issue in closed["issues"]:
-                issue["state"] = "closed"
-            completed = Path(tmp) / "closed.json"
-            completed.write_text(json.dumps(closed))
-            command[command.index("--milestone") + 1] = str(completed)
+            command[command.index("--milestone") + 1] = str(release / "milestone.json")
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             del selection["selected"][self.real]

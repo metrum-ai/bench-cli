@@ -8,12 +8,12 @@ from pathlib import Path
 
 from manifest_tool import sha256_file
 
-RELEASE_TAG = 'v1.8.2'
+RELEASE_TAG = 'v1.8.3'
 RELEASE = {
-    'x86_64': ('63acc5420a55d693a3287daf5eaaf79142a52b6931f8fef1ac4c5379ab3de19d',
-               '896377144cb74df133d30584270654089a5b3ba046871053b8baabaea85147ea'),
-    'aarch64': ('deb1ecb3550c48e5f6947946e0d97062e2041b1e25b3d2d85a687f683f542474',
-                'fdeec25af8814ff42ec5a3f4c6df9add9c7546126668077146e273bdf9a4f2f5'),
+    'x86_64': ('98667a48845be1766806efc5096419a7b37e0d50c78dd0ef6967dac4840f5ac7',
+               '00450af48508fabd77073aac6af2ca17bcf6bfc11da63b7e6b7779a19e916ed7'),
+    'aarch64': ('05b2e515352fe4b736db63d5d1f6da87e2ac6f377be4cd0ee30258cccb48bfac',
+                'bb038d4463b804538fe8cc43ec3d004ed20c68e28e176b9eb910325b688ee757'),
 }
 
 

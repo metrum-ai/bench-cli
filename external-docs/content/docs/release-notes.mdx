@@ -13,6 +13,18 @@ in the repository `CHANGELOG.md`.
 
 ---
 
+## Metrum AI Bench CLI 1.10.0
+
+Export partitioned Parquet with `--output-format parquet` for analysis in DuckDB or Spark. Published JSON Schemas and Parquet column manifests describe the fields and units.
+
+Plan and run benchmarks through the stdio MCP server and agent skill. The CLI, MCP and Parquet share benchmark analytics, including throughput versus interactivity, SLO goodput, latency distributions, GPU energy and repeat-aware comparisons. Supply prices to calculate cost.
+
+Functional certification uses Qwen3.8-27B, vLLM 0.35.0 and the stable vLLM-Omni 0.34.0 image for image generation. Live lanes probe the serving host and validate the SUT with both benchmark binaries.
+
+The CLI tracks 66 run-summary quantities, 14 per endpoint and 74 per strategic point. The request schemas expose 27 numeric fields in `request.v5` and 15 in the `telemetry.v3` request row. See the [full changelog](https://github.com/metrum-ai/bench-cli/blob/v1.10.0/CHANGELOG.md#1100).
+
+---
+
 ## Metrum AI Bench CLI 1.8.3
 
 Upgrade to 1.8.3 to address a stack overflow when parsing untrusted endpoint replies
@@ -598,11 +610,3 @@ Darwin targets. Compile-free smoke jobs unpack each archive and run
 See the repository [CHANGELOG](https://github.com/metrum-ai/bench-cli/blob/main/CHANGELOG.md)
 for 1.0.0-rc.2 and prior entries, including measurement residual fixes and
 OSS-readiness documentation.
-
-## Planned v1.10 certification coverage
-
-Live LLM checks use Qwen3.8-27B on 80–96 GB GPUs. Reasoning and GPU checks use the official FP8 checkpoint. The two-server check requires 96 GB of GPU memory. Performance comparisons use the previous release's configuration for both binaries. The release certification catalog identifies the pinned checkpoint revision for each case.
-
-## Certification serving runtime
-
-Functional text, vision and speech cases use the pinned official vLLM 0.35.0 image or the reviewed native wheel lock. Image generation uses the official vLLM-Omni 0.34.0 multi-architecture image. Performance comparisons retain the previous server configuration.

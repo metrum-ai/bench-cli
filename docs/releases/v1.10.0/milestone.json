@@ -5,25 +5,33 @@
     {
       "number": 490,
       "title": "cert: native (non-Docker) server mode for release certification",
-      "state": "open",
+      "state": "closed",
       "labels": []
     },
     {
       "number": 491,
       "title": "cert: enforce milestone feature-to-certification traceability before freeze",
-      "state": "open",
+      "state": "closed",
       "labels": []
     },
     {
       "number": 572,
       "title": "cert: generate the SUT file with `sut init --probe` on the host and validate it before measuring",
-      "state": "open",
+      "state": "closed",
       "labels": []
+    },
+    {
+      "number": 576,
+      "title": "cert: retire downstream-wrapper case BC-INTEG-001; BC-SCHEMA-002 CLI-side only",
+      "state": "closed",
+      "labels": [
+        "ci"
+      ]
     },
     {
       "number": 578,
       "title": "Publish machine-readable JSON Schemas for every versioned output",
-      "state": "open",
+      "state": "closed",
       "labels": [
         "docs"
       ]
@@ -31,15 +39,24 @@
     {
       "number": 580,
       "title": "cert: move live and GPU cases to a current Qwen3.8-27B-class model",
-      "state": "open",
+      "state": "closed",
       "labels": [
+        "ci"
+      ]
+    },
+    {
+      "number": 581,
+      "title": "cert: refresh vLLM pins 0.30.0 → 0.35.0 (native lock, Docker and vllm-omni digests)",
+      "state": "closed",
+      "labels": [
+        "dependencies",
         "ci"
       ]
     },
     {
       "number": 582,
       "title": "Opt-in Parquet output with versioned per-table schemas (lakehouse-ready)",
-      "state": "open",
+      "state": "closed",
       "labels": [
         "enhancement"
       ]
@@ -47,18 +64,9 @@
     {
       "number": 583,
       "title": "MCP server + Agent Skill for planning, running and analyzing benchmarks from AI assistants",
-      "state": "open",
+      "state": "closed",
       "labels": [
         "enhancement"
-      ]
-    },
-    {
-      "number": 581,
-      "title": "cert: refresh vLLM pins 0.30.0 → 0.35.0 (native lock, Docker and vllm-omni digests)",
-      "state": "open",
-      "labels": [
-        "dependencies",
-        "ci"
       ]
     }
   ]
