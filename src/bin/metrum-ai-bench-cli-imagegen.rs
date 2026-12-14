@@ -54,6 +54,8 @@ enum LoadBalancer {
 #[derive(Parser, Debug, Clone)]
 #[command(author, version, about = "OpenAI-compatible image generation benchmark", long_about = None)]
 struct Args {
+    #[command(flatten)]
+    output: metrum_ai_bench::parquet_output::OutputArgs,
     #[arg(long, help = "Print version information and exit")]
     version_only: bool,
 
@@ -430,6 +432,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
 
     let mut args = Args::parse();
+    args.output.load_config()?;
     // Agent/CI preset (#303): expand before anything reads the gate flags.
     if args.ci_safety {
         args.fail_on_error = true;
@@ -1020,6 +1023,14 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         .with_price(price)
         .with_observed_concurrency(Some(inflight_tracker.snapshot()));
     sink.write(&shared_summary)?;
+    if let Some(export) = args.output.export("imagegen", &run_id) {
+        export.modality(
+            &shared_records,
+            &shared_summary,
+            args.telemetry.ndjson.as_deref(),
+            None,
+        )?;
+    }
     shared_summary.print_console();
     if let Some(path) = &args.summary_json {
         fs::write(path, serde_json::to_string_pretty(&shared_summary)?)?;

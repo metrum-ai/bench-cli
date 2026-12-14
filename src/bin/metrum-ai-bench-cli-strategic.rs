@@ -83,6 +83,8 @@ impl ImageDetail {
     about = "Sweep and benchmark OpenAI-compatible inference endpoints"
 )]
 struct Args {
+    #[command(flatten)]
+    output: metrum_ai_bench::parquet_output::OutputArgs,
     #[arg(long, help = "Print version information and exit")]
     version_only: bool,
     #[arg(long, required_unless_present = "version_only")]
@@ -1670,7 +1672,8 @@ fn aggregate_server(samples: &[ServerMetrics]) -> ServerMetrics {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let args = Args::parse();
+    let mut args = Args::parse();
+    args.output.load_config()?;
     if args.version_only {
         println!("metrum-ai-bench-cli-strategic version {VERSION}");
         return Ok(());
@@ -2070,25 +2073,33 @@ async fn main() -> Result<()> {
         Some(session) => session.finish(partial).await?.dropped_telemetry_rows,
         None => 0,
     };
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&json!({
-            "schema_version": "metrum-ai-bench-cli.strategic.v3",
-            "tool_version": VERSION,
-            "environment": environment,
-            "config": redacted_config,
-            "points": points,
-            "knee": knee.index.map(|index| &points[index]),
-            "knee_detection": knee,
-            "server_metrics": server,
-            "sut": sut_json,
-            "records_csv": args.csv,
-            "html_report": args.html,
-            "partial": partial,
-            "ndjson": args.ndjson,
-            "dropped_telemetry_rows": dropped_telemetry_rows,
-        }))?
-    );
+    let report = json!({
+        "schema_version": "metrum-ai-bench-cli.strategic.v3",
+        "tool_version": VERSION,
+        "environment": environment,
+        "config": redacted_config,
+        "points": points,
+        "knee": knee.index.map(|index| &points[index]),
+        "knee_detection": knee,
+        "server_metrics": server,
+        "sut": sut_json,
+        "records_csv": args.csv,
+        "html_report": args.html,
+        "partial": partial,
+        "ndjson": args.ndjson,
+        "dropped_telemetry_rows": dropped_telemetry_rows,
+    });
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    let modality = format!("{:?}", args.kind).to_lowercase();
+    if let Some(export) = args.output.export(&modality, &run_id) {
+        export.strategic(
+            &all_records,
+            &points,
+            &report,
+            &model,
+            args.ndjson.as_deref(),
+        )?;
+    }
     export_csv(&args.csv, &all_records)?;
     export_html(
         &args.html,

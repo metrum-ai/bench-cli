@@ -47,6 +47,8 @@ PATH_AREAS = {
     'src/jsonl.rs': {'SCHEMA', 'CLI', 'MODE', 'GPU'},
     'src/lib.rs': {'*'},
     'src/load.rs': {'MODE', 'MATH', 'GPU', 'PERF'},
+    'src/parquet_output.rs': {'SCHEMA', 'CLI', 'MODE', 'TELEM'},
+    'external-docs/static/schemas/parquet/**': {'SCHEMA', 'PACK'},
     'src/preflight.rs': {'CLI', 'LIVE', 'GPU', 'HW'},
     'src/prompt_inputs.rs': {'CLI', 'MODE', 'GPU', 'PERF', 'COMP'},
     'src/prompt_library.rs': {'CLI', 'MODE', 'GPU', 'PERF', 'COMP'},

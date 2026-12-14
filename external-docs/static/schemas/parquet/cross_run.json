@@ -1,0 +1,39 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "cross_run",
+  "schema_version": "metrum-ai-bench-cli.cross-run.v1",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "schema_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "runs": {
+      "type": "int64",
+      "nullable": false
+    },
+    "requests_per_second": {
+      "type": "json",
+      "nullable": false
+    },
+    "requests_per_second_ci95": {
+      "type": "json",
+      "nullable": false
+    },
+    "completion_tokens_per_second": {
+      "type": "json",
+      "nullable": false
+    },
+    "completion_tokens_per_second_ci95": {
+      "type": "json",
+      "nullable": false
+    },
+    "member_run_ids": {
+      "type": "json",
+      "nullable": false
+    }
+  }
+}

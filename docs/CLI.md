@@ -62,6 +62,17 @@ Options:
 Usage: metrum-ai-bench-cli-llm [OPTIONS] --scenario <SCENARIO> --num-requests <NUM_REQUESTS> --concurrency <CONCURRENCY> --prompts <PROMPTS> --mode <MODE> --model <MODEL> --data-log <DATA_LOG> --max-tokens <MAX_TOKENS>
 
 Options:
+      --output-format <FORMAT>
+          Also export run datasets as partitioned Parquet
+
+          [possible values: json, parquet]
+
+      --output-dir <DIR>
+          Root directory for Parquet datasets
+
+      --output-config <FILE>
+          YAML defaults for output_format and output_dir. Command-line flags take precedence
+
       --version-only
           Print version information and exit
 
@@ -338,6 +349,17 @@ Options:
 Usage: metrum-ai-bench-cli-vlm [OPTIONS] --scenario <SCENARIO> --num-requests <NUM_REQUESTS> --concurrency <CONCURRENCY> --prompts <PROMPTS> --model <MODEL> --data-log <DATA_LOG> --max-tokens <MAX_TOKENS>
 
 Options:
+      --output-format <FORMAT>
+          Also export run datasets as partitioned Parquet
+
+          [possible values: json, parquet]
+
+      --output-dir <DIR>
+          Root directory for Parquet datasets
+
+      --output-config <FILE>
+          YAML defaults for output_format and output_dir. Command-line flags take precedence
+
       --version-only
           Print version information and exit
 
@@ -613,6 +635,17 @@ Options:
 Usage: metrum-ai-bench-cli-asr [OPTIONS]
 
 Options:
+      --output-format <FORMAT>
+          Also export run datasets as partitioned Parquet
+
+          [possible values: json, parquet]
+
+      --output-dir <DIR>
+          Root directory for Parquet datasets
+
+      --output-config <FILE>
+          YAML defaults for output_format and output_dir. Command-line flags take precedence
+
       --version-only
           Print version information and exit
 
@@ -863,6 +896,17 @@ Options:
 Usage: metrum-ai-bench-cli-imagegen [OPTIONS] --scenario <SCENARIO> --model <MODEL> --num-requests <NUM_REQUESTS> --concurrency <CONCURRENCY> --data-log <DATA_LOG>
 
 Options:
+      --output-format <FORMAT>
+          Also export run datasets as partitioned Parquet
+
+          [possible values: json, parquet]
+
+      --output-dir <DIR>
+          Root directory for Parquet datasets
+
+      --output-config <FILE>
+          YAML defaults for output_format and output_dir. Command-line flags take precedence
+
       --version-only
           Print version information and exit
 
@@ -1229,6 +1273,17 @@ Options:
 Usage: metrum-ai-bench-cli-strategic [OPTIONS]
 
 Options:
+      --output-format <FORMAT>
+          Also export run datasets as partitioned Parquet
+
+          [possible values: json, parquet]
+
+      --output-dir <DIR>
+          Root directory for Parquet datasets
+
+      --output-config <FILE>
+          YAML defaults for output_format and output_dir. Command-line flags take precedence
+
       --version-only
           Print version information and exit
 

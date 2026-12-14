@@ -124,6 +124,8 @@ impl std::fmt::Display for MetrumAiBenchVLMImageDetail {
 #[derive(Parser, Debug)]
 #[command(author, version, about = "A tool for load testing AI models", long_about = None)]
 struct Args {
+    #[command(flatten)]
+    output: metrum_ai_bench::parquet_output::OutputArgs,
     #[arg(long, help = "Print version information and exit")]
     version_only: bool,
 
@@ -470,6 +472,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     }
 
     let mut args = Args::parse();
+    args.output.load_config()?;
     // Agent/CI preset (#303): expand before anything reads the gate flags.
     args.common.apply_ci_safety_preset();
     if args.ttft_fallback.is_some() && !args.streaming {
@@ -1683,6 +1686,14 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         );
     if let Err(e) = sink.write(&shared_summary) {
         warn!("Failed to write summary JSONL: {e}");
+    }
+    if let Some(export) = args.output.export("vlm", &run_id) {
+        export.modality(
+            &records,
+            &shared_summary,
+            args.telemetry.ndjson.as_deref(),
+            None,
+        )?;
     }
     shared_summary.print_console();
     let truncated = shared_summary.ttft_coverage.reasoning_truncated;

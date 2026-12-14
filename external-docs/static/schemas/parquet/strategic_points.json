@@ -1,0 +1,295 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "strategic_points",
+  "schema_version": "metrum-ai-bench-cli.strategic.v3",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "ttft_coverage": {
+      "type": "json",
+      "nullable": false
+    },
+    "ttft_first_any_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "fallback_ttft_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "observed_reasoning_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "observed_reasoning_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "observed_visible_completion_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "observed_visible_completion_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "load": {
+      "type": "double",
+      "nullable": false
+    },
+    "n": {
+      "type": "int64",
+      "nullable": false
+    },
+    "errors": {
+      "type": "int64",
+      "nullable": false
+    },
+    "throughput": {
+      "type": "double",
+      "nullable": true
+    },
+    "latency_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "p50_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "p95_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "p99_s": {
+      "type": "double",
+      "nullable": true
+    },
+    "p99_unreliable": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "error_rate": {
+      "type": "double",
+      "nullable": true
+    },
+    "validity_rate": {
+      "type": "double",
+      "nullable": true
+    },
+    "goodput": {
+      "type": "double",
+      "nullable": true
+    },
+    "goodput_equals_throughput": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "slo_thresholds_s": {
+      "type": "json",
+      "nullable": true
+    },
+    "user_tps": {
+      "type": "json",
+      "nullable": false
+    },
+    "users_at_slo": {
+      "type": "double",
+      "nullable": true
+    },
+    "users_meeting_user_tps": {
+      "type": "int64",
+      "nullable": true
+    },
+    "completion_tokens_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "non_reasoning_completion_tokens_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "legacy_success_completion_tokens_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "answered_requests": {
+      "type": "int64",
+      "nullable": false
+    },
+    "answered_requests_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "ttft_visible_answer_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "prompt_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "completion_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "input_tokens_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "total_tokens_per_second": {
+      "type": "double",
+      "nullable": true
+    },
+    "prefill_tps_per_user": {
+      "type": "json",
+      "nullable": false
+    },
+    "time_to_second_token_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "cost_per_million_output_tokens": {
+      "type": "double",
+      "nullable": true
+    },
+    "observed_concurrency": {
+      "type": "json",
+      "nullable": true
+    },
+    "connect_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "prefill_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "decode_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "decode_tok_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "ttft_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "first_byte_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "queue_delay_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "first_reasoning_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "dns_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "receive_s": {
+      "type": "json",
+      "nullable": false
+    },
+    "bytes_sent": {
+      "type": "json",
+      "nullable": false
+    },
+    "bytes_received": {
+      "type": "json",
+      "nullable": false
+    },
+    "chunks_received": {
+      "type": "json",
+      "nullable": false
+    },
+    "connections_reused": {
+      "type": "int64",
+      "nullable": true
+    },
+    "connection_reuse_rate": {
+      "type": "double",
+      "nullable": true
+    },
+    "isl_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "osl_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "reasoning_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "reasoning_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "visible_completion_tokens": {
+      "type": "json",
+      "nullable": false
+    },
+    "visible_completion_tokens_total": {
+      "type": "int64",
+      "nullable": true
+    },
+    "ttft_approx_count": {
+      "type": "int64",
+      "nullable": true
+    },
+    "ttft_warning": {
+      "type": "string",
+      "nullable": true
+    },
+    "isl_osl": {
+      "type": "json",
+      "nullable": true
+    },
+    "modality_metrics": {
+      "type": "json",
+      "nullable": true
+    },
+    "image_digests": {
+      "type": "json",
+      "nullable": true
+    },
+    "config": {
+      "type": "json",
+      "nullable": true
+    },
+    "effective_concurrency": {
+      "type": "json",
+      "nullable": false
+    },
+    "effective_prefill_concurrency": {
+      "type": "json",
+      "nullable": false
+    },
+    "effective_decode_concurrency": {
+      "type": "json",
+      "nullable": false
+    },
+    "tokens_in_flight": {
+      "type": "json",
+      "nullable": false
+    },
+    "effective_prefill_throughput": {
+      "type": "json",
+      "nullable": false
+    },
+    "effective_decode_throughput": {
+      "type": "json",
+      "nullable": false
+    }
+  }
+}

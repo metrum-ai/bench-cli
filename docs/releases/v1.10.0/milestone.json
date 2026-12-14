@@ -35,6 +35,14 @@
       "labels": [
         "ci"
       ]
+    },
+    {
+      "number": 582,
+      "title": "Opt-in Parquet output with versioned per-table schemas (lakehouse-ready)",
+      "state": "open",
+      "labels": [
+        "enhancement"
+      ]
     }
   ]
 }

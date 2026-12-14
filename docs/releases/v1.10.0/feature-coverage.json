@@ -61,6 +61,16 @@
           "criteria": "Validate the official FP8 checkpoint and compare reasoning events to the measured first-any and visible-answer clocks."
         }
       }
+    },
+    "582": {
+      "surface": "client",
+      "cases": {
+        "BC-PARQUET-001": {
+          "runtime": "DuckDB 1.4.3 and dummy-model-server",
+          "image": null,
+          "criteria": "Read two fresh runs with partition discovery and compare typed values and schema versions with the same runs in JSON, NDJSON and CSV."
+        }
+      }
     }
   }
 }

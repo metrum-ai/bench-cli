@@ -1,0 +1,67 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "strategic_report",
+  "schema_version": "metrum-ai-bench-cli.strategic.v3",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "schema_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "tool_version": {
+      "type": "string",
+      "nullable": false
+    },
+    "environment": {
+      "type": "json",
+      "nullable": false
+    },
+    "config": {
+      "type": "json",
+      "nullable": false
+    },
+    "points": {
+      "type": "json",
+      "nullable": false
+    },
+    "knee": {
+      "type": "json",
+      "nullable": true
+    },
+    "knee_detection": {
+      "type": "json",
+      "nullable": false
+    },
+    "server_metrics": {
+      "type": "json",
+      "nullable": false
+    },
+    "sut": {
+      "type": "json",
+      "nullable": true
+    },
+    "records_csv": {
+      "type": "string",
+      "nullable": false
+    },
+    "html_report": {
+      "type": "string",
+      "nullable": false
+    },
+    "partial": {
+      "type": "boolean",
+      "nullable": false
+    },
+    "ndjson": {
+      "type": "string",
+      "nullable": true
+    },
+    "dropped_telemetry_rows": {
+      "type": "int64",
+      "nullable": false
+    }
+  }
+}

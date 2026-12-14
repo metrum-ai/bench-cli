@@ -1,0 +1,67 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "table": "sut",
+  "schema_version": "metrum-ai-bench-cli.summary.v5",
+  "columns": {
+    "run_id": {
+      "type": "string",
+      "nullable": false
+    },
+    "provenance": {
+      "type": "string",
+      "nullable": false
+    },
+    "name": {
+      "type": "string",
+      "nullable": true
+    },
+    "vendor": {
+      "type": "string",
+      "nullable": true
+    },
+    "gpu": {
+      "type": "json",
+      "nullable": true
+    },
+    "cpu": {
+      "type": "string",
+      "nullable": true
+    },
+    "memory_gb": {
+      "type": "int64",
+      "nullable": true
+    },
+    "driver_version": {
+      "type": "string",
+      "nullable": true
+    },
+    "runtime": {
+      "type": "json",
+      "nullable": true
+    },
+    "model": {
+      "type": "json",
+      "nullable": true
+    },
+    "host_os": {
+      "type": "string",
+      "nullable": true
+    },
+    "notes": {
+      "type": "string",
+      "nullable": true
+    },
+    "cost": {
+      "type": "json",
+      "nullable": true
+    },
+    "field_provenance": {
+      "type": "json",
+      "nullable": true
+    },
+    "extra": {
+      "type": "json",
+      "nullable": true
+    }
+  }
+}

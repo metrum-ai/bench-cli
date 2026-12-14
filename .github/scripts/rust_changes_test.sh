@@ -37,6 +37,7 @@ assert_filter true docs/OUTPUT_SCHEMA.md
 assert_filter true external-docs/static/schemas/example.schema.json
 assert_filter false docs/guide.txt
 assert_filter false external-docs/static/image.svg
+assert_filter true external-docs/static/schemas/parquet/request.json
 assert_filter false README.md
 assert_filter false llms.txt
 assert_filter false LICENSE
