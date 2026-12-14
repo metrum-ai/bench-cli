@@ -149,6 +149,11 @@ def normalize_wheel_records(site):
         'flashinfer_python-0.6.18.post1.dist-info': {backend: ('sha256=3Po9Z-ACzqdMgnwBRFkhc7QC-rLbNJBDAFoY3L8d488', '47324')},
         'torch_c_dlpack_ext-0.1.5.dist-info': {backend: ('sha256=WUgBRce7i-K7htTdoJJ2OVPSLVUAVv8Dv-cEta8gT4k', '3802')},
     }
+    # The 0.35.0 wheel lock contains a newer FlashInfer build script.
+    newer = 'flashinfer_python-0.7.6.post1.dist-info'
+    if (site / newer / 'RECORD').is_file():
+        del records['flashinfer_python-0.6.18.post1.dist-info']
+        records[newer] = {backend: ('sha256=eu74gzPjvqkBjMMFFj50jP5nU6jC5e9l8hQFafKTWzk', '58696')}
     # Both wheels contain the same top-level build script name. Keep the
     # installed file in exactly its actual owner's RECORD. The other wheel's
     # copy was never installed. Wheel file hashes are known from the lock.

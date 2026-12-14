@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Refresh the vLLM serving pins for functional certification to 0.35.0 and pin the official multi-architecture vLLM-Omni 0.34.0 image for image generation. Add a binary-only native lock and an offline serving-flag compatibility check.
 - Analyze completed runs and strategic sweeps with the CLI or MCP, export identical Parquet reports, and compare throughput, interactivity, SLO goodput, cost, and measured GPU energy with workload context and repeat bounds.
 
 - Pin Qwen3.8-27B for live LLM certification and its official FP8 checkpoint for reasoning, hardware and GPU checks. Release-over-release performance gates retain their existing serving configurations.

@@ -53,6 +53,19 @@ class IntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "RECORD"):
             runtime.verify_records(self.venv, self.site)
 
+    def test_035_collision_rejects_unknown_bytes_even_if_both_records_claim_them(self):
+        backend = self.site / "build_backend.py"
+        backend.write_bytes(b"x" * 58696)
+        row = f"build_backend.py,{runtime.record_hash(backend)},58696\n"
+        for name in ("flashinfer_python-0.7.6.post1", "torch_c_dlpack_ext-0.1.5"):
+            directory = self.site / f"{name}.dist-info"
+            directory.mkdir()
+            (directory / "RECORD").write_text(row)
+        with self.assertRaisesRegex(ValueError, "unrecognized shared wheel build backend"):
+            runtime.normalize_wheel_records(self.site)
+        for record in self.site.glob("*-0.*.dist-info/RECORD"):
+            self.assertEqual(record.read_text(), row)
+
     def test_bin_requires_wheel_ownership_or_uv_bootstrap_identity(self):
         activate = self.bin / "activate.fish"
         activate.write_text("# fixture activation script\n")

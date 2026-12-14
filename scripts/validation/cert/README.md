@@ -352,7 +352,7 @@ prompt hashes, serving flags, isolation requirements and benchmark criteria.
 
 The native declaration identifies the engine and its package version, the
 managed CPython patch version, and a file pin for the committed wheel lock.
-For example, a vLLM lane uses `engine: vllm`, `version: 0.30.0` and
+For example, a refreshed functional vLLM lane uses `engine: vllm`, `version: 0.35.0` and
 `python_version: 3.12.12`. Set `lock.path` to the lock's absolute path and
 `lock.sha256` to the SHA-256 of those exact bytes. The catalog's vLLM-Omni 0.30.0 image-generation stack depends on
 `openai-whisper>=20250625`, which currently has no compatible wheel on the

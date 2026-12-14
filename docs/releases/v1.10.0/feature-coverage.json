@@ -7,12 +7,12 @@
       "cases": {
         "BC-LIVE-001": {
           "runtime": "vLLM",
-          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "image": "vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
           "criteria": "Launch the native LLM server, observe successful measured requests and verify provenance and cleanup."
         },
         "BC-LIVE-004": {
           "runtime": "vLLM-Omni",
-          "image": "vllm/vllm-omni@sha256:fc77cfaac7b1b43c30cbf32eaea214864434c6e0f303e6e9eb9f64104241a994",
+          "image": "vllm/vllm-omni@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791",
           "criteria": "Launch the native image server, decode the returned images and verify provenance and cleanup."
         }
       }
@@ -32,7 +32,7 @@
       "cases": {
         "BC-LIVE-001": {
           "runtime": "vLLM",
-          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "image": "vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
           "criteria": "Both frozen CLI versions accept the probed SUT before workload issuance and the case retains the SUT digest."
         }
       }
@@ -52,12 +52,12 @@
       "cases": {
         "BC-LIVE-001": {
           "runtime": "vLLM",
-          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "image": "vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
           "criteria": "Validate the pinned BF16 model revision in the frozen manifest and issue the complete live LLM workload."
         },
         "BC-REASON-004": {
           "runtime": "vLLM",
-          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "image": "vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
           "criteria": "Validate the official FP8 checkpoint and compare reasoning events to the measured first-any and visible-answer clocks."
         }
       }
@@ -84,6 +84,21 @@
           "runtime": "CPU dummy model server and fixed arithmetic fixtures",
           "image": null,
           "criteria": "Verify shared benchmark analytics, explicit price rejection, CLI/MCP equality and an independent Parquet read."
+        }
+      }
+    },
+    "581": {
+      "surface": "engine",
+      "cases": {
+        "BC-LIVE-001": {
+          "runtime": "vLLM 0.35.0",
+          "image": "vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
+          "criteria": "Serve the pinned LLM checkpoint on the reviewed stack and verify measured requests and runtime provenance."
+        },
+        "BC-LIVE-004": {
+          "runtime": "vLLM-Omni 0.34.0",
+          "image": "vllm/vllm-omni@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791",
+          "criteria": "Serve the pinned image model with the production Omni image, decode generated artifacts and verify runtime provenance."
         }
       }
     }

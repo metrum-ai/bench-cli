@@ -362,12 +362,11 @@ fn sut_json(input: SutInput<'_>) -> Result<Value> {
             quantization.as_deref().unwrap_or("null")
         ));
     }
-    let runtime = image
-        .split('/')
-        .next_back()
-        .unwrap_or(image)
-        .split(':')
-        .collect::<Vec<_>>();
+    let reference = image.split('@').next().unwrap_or(image);
+    let repository = reference.rsplit('/').next().unwrap_or(reference);
+    let (runtime_name, runtime_version) = repository
+        .split_once(':')
+        .unwrap_or((repository, "unknown"));
     let home = env::var("HOME").unwrap_or_default();
     let docker_config = docker
         .iter()
@@ -383,7 +382,7 @@ fn sut_json(input: SutInput<'_>) -> Result<Value> {
     Ok(json!({
         "provenance":"declared", "name":format!("local GPU / {} live smoke", config.modality), "vendor":"NVIDIA",
         "gpu":{"model":gpu_model,"count":1,"memory_gb":memory_gb}, "driver_version":driver,
-        "runtime":{"name":runtime[0],"version":runtime.get(1).copied().unwrap_or("unknown"),"config":format!("docker {docker_config}")},
+        "runtime":{"name":runtime_name,"version":runtime_version,"config":format!("docker {docker_config}")},
         "model":{"id":model,"revision":revision,"quantization":quantization},
         "host_os":host_os(), "notes":notes,
         "extra":{"launcher_sources":sources.join(" "),"image":image,"quantization_source":quantization_source,"recorded_at_utc":Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)}
@@ -997,6 +996,14 @@ mod tests {
                 .unwrap()
                 .contains(&config.image));
             assert_eq!(sut["extra"]["image"], config.image);
+            if modality == "imagegen" {
+                assert_eq!(sut["runtime"]["name"], "vllm-omni");
+                assert_eq!(sut["runtime"]["version"], "v0.34.0");
+                assert_eq!(config.image, "vllm/vllm-omni:v0.34.0@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791");
+            } else {
+                assert_eq!(sut["runtime"]["name"], "vllm-openai");
+                assert_eq!(sut["runtime"]["version"], "v0.35.0");
+            }
             assert!(!config.sources.is_empty());
         }
     }
