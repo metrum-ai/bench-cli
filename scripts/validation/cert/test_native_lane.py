@@ -27,7 +27,7 @@ class NativeLaneTests(unittest.TestCase):
         self.bin = self.root / "bench"
         self.bin.touch(mode=0o755)
         self.hash = manifest_tool.sha256_file(self.bin)
-        self.config = {"image": IMAGE, "model": "Qwen/Qwen3-8B", "revision": REVISION, "port": 12345,
+        self.config = {"image": IMAGE, "model": "Qwen/Qwen3.8-27B-FP8", "revision": 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81', "port": 12345,
                        "owner": "fixture", "evidence_link": "fixture", "proxy_port": 1024,
                        "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"], "prompt_sets": {"default": {"path": str(self.bin), "sha256": self.hash}},
                        "mode": "native", "native": {"engine": "vllm", "version": "1.0"}}
@@ -144,7 +144,7 @@ class NativeLaneTests(unittest.TestCase):
         # Test the actual helper through the lane entry point. The fixture wheel
         # checks the exact engine argv before opening its real socket.
         import test_native_server
-        with patch.object(test_native_server, "ENGINE", test_native_server.ENGINE.replace("'model'", "'Qwen/Qwen3-8B'")):
+        with patch.object(test_native_server, "ENGINE", test_native_server.ENGINE.replace("'model'", "'Qwen/Qwen3.8-27B-FP8'")):
             directory, self.config["native"] = fake_runtime(self.root)
         controller_python = stage_controller(directory, self.state)
         self.manifest.write_text(json.dumps({"candidate_sha": REVISION, "candidate_binary_sha256": self.hash,

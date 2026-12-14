@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Pin Qwen3.8-27B for live LLM certification and its official FP8 checkpoint for reasoning, hardware and GPU checks. Release-over-release performance gates retain their existing serving configurations.
+
 - Publish versioned JSON Schemas for output rows and strategic CSV columns on the docs site and as release assets.
 
 - Retire downstream wrapper certification (BC-INTEG-001). Schema migration certification covers the versioned CLI output, golden fields and in-repo consumer fixture.

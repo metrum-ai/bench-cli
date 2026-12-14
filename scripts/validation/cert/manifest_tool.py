@@ -112,8 +112,13 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
         raise ValueError('unused structural generator recipe')
     if symbolic and lane in ('L2', 'L3'):
         raise ValueError('tracked modality fixtures cannot be replaced by generated prompt sets')
-    if lane in ("L1", "R", "D", "G1", "G2", "G3", "G4", "G5", "G6", "G7") and config["model"] != "Qwen/Qwen3-8B":
-        raise ValueError("this lane requires the pinned Qwen3-8B model")
+    if lane in ("L1", "R", "D", "G1", "G2", "G3", "G4", "G5", "G6"):
+        expected = (("Qwen/Qwen3.8-27B", "37561816e66b5b9153b1b64c10968c18c1e6f4a0") if lane == "L1"
+                    else ("Qwen/Qwen3.8-27B-FP8", "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"))
+        if (config["model"], config["revision"]) != expected:
+            raise ValueError(f"{lane} requires pinned {expected[0]} revision {expected[1]}")
+    if lane == "G7" and config["model"] != "Qwen/Qwen3-8B":
+        raise ValueError("previous-release comparison requires the pinned Qwen3-8B model")
     if lane in ("P1", "P2"):
         from perf_baseline import verify as verify_perf_baseline
         expected_model, expected_revision = {

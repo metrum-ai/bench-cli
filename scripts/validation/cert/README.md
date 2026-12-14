@@ -257,7 +257,7 @@ all four cells retain their original assertions and thresholds. Case 011 also pi
 strategic binary, thinking-capable VLM image/model/revision, prompt file and
 local image. G5 pins the strategic binary, distinct
 `second_port` and `second_proxy_port`, and `--gpu-memory-utilization 0.45` in
-its server flags; 015 uses one >=48GB NVIDIA GPU and two servers. Other
+its server flags; 015 uses one >=96GB NVIDIA GPU and two 27B FP8 servers. Other
 unsupported cases cannot pass. Real restart
 runners kill only their own serving container. The recorder forwards and
 retains real server bytes; configured faults are explicitly recorded. Raw

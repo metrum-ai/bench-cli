@@ -5,15 +5,15 @@
 
 llm:
   image: vllm/vllm-openai:v0.30.0
-  model: Qwen/Qwen3-8B
-  args: [--reasoning-parser, qwen3, --max-model-len, "32768"]
+  model: Qwen/Qwen3.8-27B
+  args: [--reasoning-parser, qwen3, --max-model-len, "32768", --max-num-seqs, "128"]
   env: []
   entrypoint: []
   sources:
     - https://github.com/vllm-project/vllm/releases/tag/v0.30.0
     - https://docs.vllm.ai/en/latest/features/reasoning_outputs.html
-    - https://huggingface.co/Qwen/Qwen3-8B
-  notes: "vLLM 0.30.0 Qwen3-8B; reasoning parser and max model length from recorded CI smoke config."
+    - https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+  notes: "Qwen3.8-27B BF16 for the 80–96 GB LLM certification lane. The lane manifest supplies the frozen model revision."
 vlm:
   image: vllm/vllm-openai:v0.30.0
   model: Qwen/Qwen3-VL-8B-Instruct

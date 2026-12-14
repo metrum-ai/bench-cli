@@ -41,7 +41,7 @@ class ManifestTests(unittest.TestCase):
         self.helper.write_bytes(b"helper")
         self.prompt.write_bytes(b"prompt")
         self.sut = self.root / "sut.json"
-        self.sut.write_text(json.dumps({"model": {"id": "Qwen/Qwen3-8B", "revision": "c" * 40}}), encoding="utf-8")
+        self.sut.write_text(json.dumps({"model": {"id": "Qwen/Qwen3.8-27B", "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"}}), encoding="utf-8")
         os.chmod(self.candidate, 0o755)
         os.chmod(self.baseline, 0o755)
         os.chmod(self.helper, 0o755)
@@ -50,7 +50,7 @@ class ManifestTests(unittest.TestCase):
                          "candidate_binary_sha256": digest(self.candidate),
                          "baseline_binary_sha256": digest(self.baseline),
                          "lanes": {"L1": {"image": "example/image@sha256:" + "b" * 64,
-                                           "model": "Qwen/Qwen3-8B", "revision": "c" * 40,
+                                           "model": "Qwen/Qwen3.8-27B", "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
                                            "port": 8001, "server_flags": ["--max-model-len", "4096"],
                                            "sut_overlay": {"path": str(self.sut), "sha256": digest(self.sut)},
                                            "prompt_binary": {"path": str(self.helper), "sha256": digest(self.helper)},
@@ -69,7 +69,8 @@ class ManifestTests(unittest.TestCase):
 
     def test_reasoning_lane_requires_proxy_and_pinned_strategic(self):
         config = self.manifest["lanes"]["L1"].copy()
-        config.update({"proxy_port": 8111, "server_flags": ["--reasoning-parser", "qwen3", "--no-enable-prefix-caching"]})
+        config.update({"model": "Qwen/Qwen3.8-27B-FP8", "revision": "c3a462cc3d38cf351f3b26cbd763469eeb74ef81",
+                       "proxy_port": 8111, "server_flags": ["--reasoning-parser", "qwen3", "--no-enable-prefix-caching"]})
         self.manifest["lanes"]["R"] = config.copy()
         self.manifest["lanes"]["G1"] = config.copy()
         self.manifest["lanes"]["G4"] = config.copy()
@@ -129,11 +130,17 @@ class ManifestTests(unittest.TestCase):
     def test_g7_requires_both_frozen_workloads_and_proxy(self):
         config = self.manifest["lanes"]["L1"].copy()
         default = config["prompt_sets"]["default"]
-        config.update({"proxy_port": 8111, "server_flags": ["--no-enable-prefix-caching"],
+        config.update({"model": "Qwen/Qwen3-8B", "revision": "c" * 40,
+                       "proxy_port": 8111, "server_flags": ["--no-enable-prefix-caching"],
                        "prompt_sets": {"W1": default, "W2": default}})
         self.manifest["lanes"]["G7"] = config
         self.path.write_text(json.dumps(self.manifest))
         manifest_tool.load_manifest(self.path, "G7", self.candidate, self.baseline, "0")
+        config["model"] = "Qwen/Qwen3.8-27B-FP8"
+        self.path.write_text(json.dumps(self.manifest))
+        with self.assertRaisesRegex(ValueError, "previous-release comparison"):
+            manifest_tool.load_manifest(self.path, "G7", self.candidate, self.baseline, "0")
+        config["model"] = "Qwen/Qwen3-8B"
         floor = self.root / 'floor.json'; floor.write_text('{}')
         config['noise_floor'] = {'path': str(floor), 'sha256': manifest_tool.sha256_file(floor)}
         self.path.write_text(json.dumps(self.manifest))

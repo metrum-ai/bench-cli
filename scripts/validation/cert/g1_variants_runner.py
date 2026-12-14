@@ -69,9 +69,9 @@ def main():
         config = json.loads(args.manifest.read_text(encoding='utf-8'))['lanes']['G1']
         flags = config['server_flags']
         if '--enable-auto-tool-choice' not in flags or not any(
-            flags[i:i+2] == ['--tool-call-parser', 'hermes'] or flag == '--tool-call-parser=hermes'
+            flags[i:i+2] == ['--tool-call-parser', 'qwen3_xml'] or flag == '--tool-call-parser=qwen3_xml'
             for i, flag in enumerate(flags)):
-            raise ValueError('G1 requires pinned hermes tool parser and auto tool choice')
+            raise ValueError('G1 requires pinned qwen3_xml tool parser and auto tool choice')
         tool = config['prompt_sets']['tool']
         prompt_tool = Path(tool['path']).resolve(strict=True)
         if manifest_tool.sha256_file(prompt_tool) != tool['sha256']:
