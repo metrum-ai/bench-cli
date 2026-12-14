@@ -276,6 +276,8 @@ Record BC-PERF-001, BC-PERF-002, BC-PERF-003 and BC-COMP-001 in the certificatio
 
 ## v1.10.0 serving pins
 
+Freeze an explicit `--max-num-seqs 128` in the launch arguments for D, G1 through G6, R and L1. The two previous-release performance lanes already pin 128. The highest client concurrency in the affected functional cases is 16. G5 requests at most two concurrent sequences. On one 96 GB RTX PRO 6000, both FP8 servers were ready simultaneously with 128 sequences and 0.45 GPU memory utilization each. Each reported 222 GPU cache blocks. On L40S, the pinned FP8 model reported 178 available Mamba cache blocks, below the engine default of 256. The release manifest validator checks each hybrid model against the [lane sequence limits](../scripts/validation/cert/hybrid-serving-pins.json) before launch.
+
 Functional LLM, VLM and ASR lanes use the official vLLM 0.35.0 Docker image `vllm/vllm-openai@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56`. Native vLLM uses the hash-locked CPython 3.12.12 wheel set in `scripts/validation/cert/locks/vllm-0.35.0-cp312-linux-x86_64.txt`. The image uses Python 3.14 internally. The release-over-release gates BC-PERF-001, BC-PERF-002, BC-PERF-003 and BC-COMP-001 keep their frozen configuration, including their server images and native locks.
 
 Image-generation cases use the official multi-architecture index `vllm/vllm-omni:v0.34.0@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791` (Linux amd64 and arm64). Omni lags the main engine by one minor release. If Omni v0.35.0 reaches general availability before the v1.10.0 freeze, bump the image-generation pin to its verified production index digest.

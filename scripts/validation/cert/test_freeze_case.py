@@ -60,7 +60,7 @@ class FreezeCaseTests(unittest.TestCase):
             fixture = bind({"candidate_sha": "a" * 40, "candidate": pin}, root)
             config = {"mode": "native", "model": "Qwen/Qwen3.8-27B-FP8", "revision": 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81',
                       "port": 8000, "proxy_port": 8001, "owner": "fixture", "evidence_link": "fixture",
-                      "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"],
+                      "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3", "--max-num-seqs", "128"],
                       "prompt_sets": {"default": pin},
                       "native": {"engine": "vllm", "version": "0.30.0", "python_version": "3.12.12",
                                  "lock": freeze_case.pin(lock)}}

@@ -119,6 +119,18 @@ def load_manifest(path, lane, candidate, baseline, gpu, *, structural_recipe_ids
             raise ValueError(f"{lane} requires pinned {expected[0]} revision {expected[1]}")
     if lane == "G7" and config["model"] != "Qwen/Qwen3-8B":
         raise ValueError("previous-release comparison requires the pinned Qwen3-8B model")
+    if config["model"] in ("Qwen/Qwen3.8-27B", "Qwen/Qwen3.8-27B-FP8", "nvidia/Qwen3.8-27B-NVFP4"):
+        # Repeated options can override an earlier limit in vLLM's parser.
+        limits = []
+        for index, flag in enumerate(flags):
+            name, equals, value = flag.partition("=")
+            if name.replace("_", "-") == "--max-num-seqs":
+                if not equals:
+                    value = flags[index + 1] if index + 1 < len(flags) else None
+                limits.append(value)
+        pins = json.loads(Path(__file__).with_name("hybrid-serving-pins.json").read_text())["max_num_seqs"]
+        if lane not in pins or limits != [str(pins[lane])]:
+            raise ValueError(f"{lane} hybrid Mamba server requires the pinned --max-num-seqs")
     if lane in ("P1", "P2"):
         from perf_baseline import verify as verify_perf_baseline
         expected_model, expected_revision = {
