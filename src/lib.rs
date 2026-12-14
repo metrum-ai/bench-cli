@@ -243,7 +243,11 @@ pub mod unique_id {
     use uuid::Uuid;
 
     pub fn generate_uuid() -> String {
-        Uuid::new_v4().to_string()
+        std::env::var("METRUM_BENCH_MCP_RUN_ID")
+            .ok()
+            .and_then(|value| Uuid::parse_str(&value).ok())
+            .unwrap_or_else(Uuid::new_v4)
+            .to_string()
     }
 
     pub fn generate_human_readable_unique_id(num_words: usize) -> String {

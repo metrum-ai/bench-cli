@@ -189,7 +189,7 @@ jobs:
           # Trust only this checkout for these read-only git commands.
           git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD
           # Include the entire tracked documentation tree from the tagged commit.
-          git -c safe.directory="$GITHUB_WORKSPACE" archive HEAD docs | tar -x -C "${root}"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive HEAD docs skills | tar -x -C "${root}"
           cp -a examples "${root}/"
           cp -a test-data "${root}/"
           tar -czf "${root}.tar.gz" "${root}"

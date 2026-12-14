@@ -43,6 +43,14 @@
       "labels": [
         "enhancement"
       ]
+    },
+    {
+      "number": 583,
+      "title": "MCP server + Agent Skill for planning, running and analyzing benchmarks from AI assistants",
+      "state": "open",
+      "labels": [
+        "enhancement"
+      ]
     }
   ]
 }

@@ -5,6 +5,10 @@
 //! executable for one compatibility release; this dispatcher keeps their
 //! complete clap surfaces while presenting one stable top-level command.
 
+#[cfg(unix)]
+#[path = "../mcp/mod.rs"]
+mod mcp;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use std::ffi::OsString;
 use std::io::Write;
@@ -24,6 +28,13 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Serve benchmark tools and read-only run resources over MCP stdio.
+    #[cfg(unix)]
+    Mcp {
+        /// Operator-owned JSON file defining allowed workloads and run caps.
+        #[arg(long)]
+        config: PathBuf,
+    },
     /// Text chat/completions benchmark.
     Llm {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -225,22 +236,7 @@ fn append_cross_run(
         .rev()
         .take(expected_runs)
         .collect();
-    let request_rates: Vec<f64> = summaries
-        .iter()
-        .filter_map(|value| value["requests_per_second"].as_f64())
-        .collect();
-    let token_rates: Vec<f64> = summaries
-        .iter()
-        .filter_map(|value| value["completion_tokens_per_second"].as_f64())
-        .collect();
-    let aggregate = serde_json::json!({
-        "schema_version": "metrum-ai-bench-cli.cross-run.v1",
-        "runs": summaries.len(),
-        "requests_per_second": metrum_ai_bench::stats::DistSummary::from_values(&request_rates),
-        "requests_per_second_ci95": metrum_ai_bench::stats::bootstrap_mean_ci(&request_rates, 0.95, 10_000, seed),
-        "completion_tokens_per_second": metrum_ai_bench::stats::DistSummary::from_values(&token_rates),
-        "completion_tokens_per_second_ci95": metrum_ai_bench::stats::bootstrap_mean_ci(&token_rates, 0.95, 10_000, seed.wrapping_add(1)),
-    });
+    let aggregate = metrum_ai_bench::summary::cross_run_report(&summaries, seed);
     let mut file = std::fs::OpenOptions::new().append(true).open(path)?;
     serde_json::to_writer(&mut file, &aggregate)?;
     file.write_all(b"\n")?;
@@ -447,6 +443,14 @@ fn run_compare(
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
+        #[cfg(unix)]
+        Commands::Mcp { config } => match mcp::serve(&config) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("MCP server: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Commands::Selftest => match serde_json::to_string_pretty(&environment()) {
             Ok(value) => {
                 println!("{value}");

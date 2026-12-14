@@ -304,6 +304,7 @@ async fn make_request(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    metrum_ai_bench::runner::apply_mcp_file_limit()?;
     let mut args = Args::parse();
     args.output.load_config()?;
     // Agent/CI preset (#303): expand before anything reads the gate flags.

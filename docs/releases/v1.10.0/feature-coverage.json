@@ -71,6 +71,16 @@
           "criteria": "Read two fresh runs with partition discovery and compare typed values and schema versions with the same runs in JSON, NDJSON and CSV."
         }
       }
+    },
+    "583": {
+      "surface": "client",
+      "cases": {
+        "BC-CLI-003": {
+          "runtime": "Go dummy-model-server and the Rust CLI via MCP stdio",
+          "image": null,
+          "criteria": "Exercise discovery, plan, start, progress, summary, captured metrics, comparison, cancellation and rejection of invalid plans, credentials and above-cap requests."
+        }
+      }
     }
   }
 }

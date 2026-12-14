@@ -1333,6 +1333,22 @@ fn token_sum_accounting(
     }
 }
 
+/// Build the same versioned cross-run report for CLI and MCP consumers.
+pub fn cross_run_report(summaries: &[serde_json::Value], seed: u64) -> serde_json::Value {
+    let request_rates: Vec<f64> = summaries
+        .iter()
+        .filter_map(|value| value["requests_per_second"].as_f64())
+        .collect();
+    let token_rates: Vec<f64> = summaries
+        .iter()
+        .filter_map(|value| value["completion_tokens_per_second"].as_f64())
+        .collect();
+    let metrics = CrossRunSummary::from_rates(summaries.len(), &request_rates, &token_rates, seed);
+    let mut report = serde_json::to_value(metrics).expect("cross-run summary serializes");
+    report["schema_version"] = serde_json::json!("metrum-ai-bench-cli.cross-run.v1");
+    report
+}
+
 impl CrossRunSummary {
     pub fn from_runs(runs: &[RunSummary], seed: u64) -> Self {
         let request_rates: Vec<_> = runs.iter().filter_map(|r| r.requests_per_second).collect();
@@ -1340,13 +1356,17 @@ impl CrossRunSummary {
             .iter()
             .filter_map(|r| r.completion_tokens_per_second)
             .collect();
+        Self::from_rates(runs.len(), &request_rates, &token_rates, seed)
+    }
+
+    fn from_rates(runs: usize, request_rates: &[f64], token_rates: &[f64], seed: u64) -> Self {
         Self {
-            runs: runs.len(),
-            requests_per_second: DistSummary::from_values(&request_rates),
-            requests_per_second_ci95: bootstrap_mean_ci(&request_rates, 0.95, 10_000, seed),
-            completion_tokens_per_second: DistSummary::from_values(&token_rates),
+            runs,
+            requests_per_second: DistSummary::from_values(request_rates),
+            requests_per_second_ci95: bootstrap_mean_ci(request_rates, 0.95, 10_000, seed),
+            completion_tokens_per_second: DistSummary::from_values(token_rates),
             completion_tokens_per_second_ci95: bootstrap_mean_ci(
-                &token_rates,
+                token_rates,
                 0.95,
                 10_000,
                 seed.wrapping_add(1),

@@ -7,6 +7,7 @@
 - Pin Qwen3.8-27B for live LLM certification and its official FP8 checkpoint for reasoning, hardware and GPU checks. Release-over-release performance gates retain their existing serving configurations.
 
 - Publish versioned JSON Schemas for output rows and strategic CSV columns on the docs site and as release assets.
+- Add a stdio MCP server and agent skill for planning, starting, monitoring, cancelling and comparing bounded benchmark runs.
 
 - Export benchmark results as partitioned Parquet with `--output-format parquet`. The published column manifests describe file types, units and nullability for each dataset.
 

@@ -19,6 +19,10 @@ for that distinction.
 
 If you have not installed a binary yet, do the [Quickstart](./quickstart) first.
 
+## Use the MCP server
+
+Run `metrum-ai-bench-cli mcp --config /absolute/path/bench-mcp.json` as a local stdio server in your MCP client. The operator configures the workloads, endpoint files, datasets and caps. Call `list_capabilities`, then `plan_run`. Confirm the resolved plan before starting it by hash. Poll the returned run ID, read the CLI summary, and compare completed runs. The [MCP guide](https://github.com/metrum-ai/bench-cli/blob/main/docs/MCP.md) includes configuration, client setup and the tool reference.
+
 ## Search when the model is not exactly specified
 
 For an exact model ID with a recorded serving entry, use that config and its

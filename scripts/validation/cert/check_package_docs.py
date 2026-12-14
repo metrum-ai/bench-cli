@@ -21,7 +21,7 @@ def git(*args):
 
 
 def tracked_docs(revision):
-    paths = git("ls-tree", "-r", "-z", "--name-only", revision, "--", "docs").decode().split("\0")
+    paths = git("ls-tree", "-r", "-z", "--name-only", revision, "--", "docs", "skills").decode().split("\0")
     paths = [path for path in paths if path]
     if not paths:
         raise ValueError("no tracked documentation in revision")
@@ -37,8 +37,8 @@ def check_docs(path, expected):
         root = roots.pop()
         entries = {}
         for member in members:
-            prefix = root + "/docs/"
-            if member.name.startswith(prefix) and not member.isdir():
+            prefixes = (root + "/docs/", root + "/skills/")
+            if member.name.startswith(prefixes) and not member.isdir():
                 if not member.isfile():
                     raise ValueError(f"non-regular documentation entry: {member.name}")
                 relative = member.name[len(root) + 1:]
@@ -68,7 +68,8 @@ def main():
             with tempfile.TemporaryDirectory() as directory:
                 for target in TARGETS:
                     # Mirrors the release packaging's git archive of docs; no platform binaries built.
-                    data = git("archive", "--format=tar.gz", f"--prefix=cert-{target}/", args.revision, "docs", "README.md")
+                    roots = sorted({name.split("/", 1)[0] for name in docs})
+                    data = git("archive", "--format=tar.gz", f"--prefix=cert-{target}/", args.revision, *roots, "README.md")
                     path = Path(directory) / f"{target}.tar.gz"
                     path.write_bytes(data)
                     check_docs(path, docs)

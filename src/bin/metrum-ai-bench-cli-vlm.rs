@@ -463,6 +463,7 @@ fn print_version_only() {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    metrum_ai_bench::runner::apply_mcp_file_limit()?;
     // Standalone --version-only must not demand run arguments (#307):
     // the run-required arguments are non-optional fields, so clap cannot
     // waive them; check before parsing.

@@ -24,6 +24,45 @@ pub struct EndpointConfig {
     pub weight: Option<u32>,
 }
 
+#[derive(Debug, Deserialize)]
+struct EndpointFile {
+    endpoints: Vec<ImagegenEndpoint>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ImagegenEndpoint {
+    pub name: Option<String>,
+    pub url: String,
+    pub api_key: Option<String>,
+    pub weight: Option<u32>,
+}
+
+/// Validate the image-generation CLI's endpoint file formats before use.
+pub fn parse_imagegen_endpoints(
+    raw: &str,
+    path: &str,
+) -> Result<Vec<ImagegenEndpoint>, Box<dyn Error + Send + Sync>> {
+    let records = if raw.trim_start().starts_with('{') {
+        serde_json::from_str::<EndpointFile>(raw)?.endpoints
+    } else if raw.trim_start().starts_with('[') {
+        serde_json::from_str::<Vec<ImagegenEndpoint>>(raw)?
+    } else {
+        raw.lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(serde_json::from_str::<ImagegenEndpoint>)
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    if records.is_empty() {
+        return Err(anyhow::anyhow!("endpoints file contains no endpoints").into());
+    }
+    for rec in &records {
+        if let Err(err) = validate_endpoint_url(&rec.url) {
+            return Err(UrlValidationError(format!("{err} (endpoints file '{path}')")).into());
+        }
+    }
+    Ok(records)
+}
+
 /// Resolved endpoint(s) for the run: either single (url + api_key) or multi (weighted list).
 #[derive(Debug, Clone)]
 pub enum ResolvedEndpoints {
@@ -344,7 +383,16 @@ pub fn load_endpoints_file(
 ) -> Result<(WeightedEndpoints, EndpointWeights), Box<dyn Error + Send + Sync>> {
     let contents = std::fs::read_to_string(path)
         .map_err(|e| anyhow::anyhow!("Failed to read endpoints file '{}': {}", path, e))?;
-    let configs: Vec<EndpointConfig> = serde_saphyr::from_str(&contents)
+    crate::runner::verify_mcp_input(&contents, "METRUM_BENCH_MCP_ENDPOINTS_HASH")?;
+    parse_endpoints_file(&contents, path)
+}
+
+/// Parse a previously read file, preserving its diagnostic label.
+pub fn parse_endpoints_file(
+    contents: &str,
+    path: &str,
+) -> Result<(WeightedEndpoints, EndpointWeights), Box<dyn Error + Send + Sync>> {
+    let configs: Vec<EndpointConfig> = serde_saphyr::from_str(contents)
         .map_err(|e| anyhow::anyhow!("Invalid YAML in endpoints file '{}': {}", path, e))?;
     if configs.is_empty() {
         return Err(anyhow::anyhow!(
