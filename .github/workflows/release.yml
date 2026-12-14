@@ -302,7 +302,7 @@ jobs:
           test -f "${root}/test-data/negative/header-only-invalid.mp3"
           test ! -e "${root}/test-data/dummy.mp3"
           "${root}/bin/metrum-ai-bench-cli" --help | grep -qi benchmark
-          "${root}/bin/metrum-ai-bench-cli" selftest | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
+          "${root}/bin/metrum-ai-bench-cli" selftest | sed '/^selftest: ok$/d' | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
           "${root}/bin/metrum-ai-bench-cli-mock-server" --help | grep -qi mock
           dummy_help="$("${root}/bin/dummy-model-server" -h 2>&1 || true)"
           printf '%s\n' "${dummy_help}" | grep -qi 'Listen port'
@@ -347,7 +347,7 @@ jobs:
           test -f "${root}/test-data/negative/header-only-invalid.mp3"
           test ! -e "${root}/test-data/dummy.mp3"
           "${root}/bin/metrum-ai-bench-cli" --help | grep -qi benchmark
-          "${root}/bin/metrum-ai-bench-cli" selftest | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
+          "${root}/bin/metrum-ai-bench-cli" selftest | sed '/^selftest: ok$/d' | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
           "${root}/bin/metrum-ai-bench-cli-mock-server" --help | grep -qi mock
           dummy_help="$("${root}/bin/dummy-model-server" -h 2>&1 || true)"
           printf '%s\n' "${dummy_help}" | grep -qi 'Listen port'
