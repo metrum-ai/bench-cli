@@ -25,6 +25,8 @@ case "$event" in
     else
       while IFS= read -r path; do
         case "$path" in
+          external-docs/static/schemas/*.schema.json|docs/OUTPUT_SCHEMA.md)
+            rust=true; break ;;
           *.md|llms.txt|LICENSE|NOTICE|THIRD_PARTY_LICENSES)
             ;;
           *)

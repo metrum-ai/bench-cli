@@ -60,10 +60,101 @@
         },
         "metrics": {
           "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": {}
-          }
+          "additionalProperties": false,
+          "properties": {
+            "throughput": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "p50_s": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "p95_s": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "p99_s": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "goodput": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "user_tps_mean": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "users_at_slo": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "cost_per_million_output_tokens": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "error_rate": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "required": [
+            "throughput",
+            "p50_s",
+            "p95_s",
+            "p99_s",
+            "goodput",
+            "user_tps_mean",
+            "users_at_slo",
+            "cost_per_million_output_tokens",
+            "error_rate"
+          ]
         }
       },
       "required": [
