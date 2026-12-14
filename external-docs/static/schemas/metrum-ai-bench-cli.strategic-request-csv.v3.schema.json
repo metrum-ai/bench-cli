@@ -1,0 +1,385 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.strategic-request-csv.v3.schema.json",
+  "type": "object",
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stage": {
+      "type": "number"
+    },
+    "endpoint": {
+      "type": "string"
+    },
+    "scheduled_unix_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sent_unix_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "latency_s": {
+      "type": "number"
+    },
+    "queue_delay_s": {
+      "type": "number"
+    },
+    "service_latency_s": {
+      "type": "number"
+    },
+    "first_byte_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connect_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ttft_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ttft_source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TtftSource"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prefill_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decode_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decode_tok_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "itl_s": {
+      "type": "string",
+      "description": "Inter-token latencies in seconds, separated by semicolons."
+    },
+    "in_flight_at_send": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "success": {
+      "type": "boolean"
+    },
+    "valid": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "turn": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "warmup": {
+      "type": "boolean"
+    },
+    "first_reasoning_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reasoning_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "connection_reused": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dns_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bytes_sent": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "receive_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bytes_received": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "chunks_received": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "send_offset_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ttft_first_any_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ttft_visible_answer_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answer_completed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "usage_missing": {
+      "type": "boolean"
+    },
+    "usage_prompt_tokens_present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "usage_completion_tokens_present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "seq",
+    "stage",
+    "endpoint",
+    "scheduled_unix_ns",
+    "sent_unix_ns",
+    "latency_s",
+    "queue_delay_s",
+    "service_latency_s",
+    "first_byte_s",
+    "connect_s",
+    "ttft_s",
+    "ttft_source",
+    "prefill_s",
+    "decode_s",
+    "decode_tok_s",
+    "itl_s",
+    "in_flight_at_send",
+    "success",
+    "valid",
+    "input_tokens",
+    "output_tokens",
+    "session_id",
+    "turn",
+    "error",
+    "warmup",
+    "first_reasoning_s",
+    "reasoning_tokens",
+    "connection_reused",
+    "dns_s",
+    "bytes_sent",
+    "receive_s",
+    "bytes_received",
+    "chunks_received",
+    "send_offset_s",
+    "ttft_first_any_s",
+    "ttft_visible_answer_s",
+    "outcome",
+    "answer_completed",
+    "usage_missing",
+    "usage_prompt_tokens_present",
+    "usage_completion_tokens_present"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "TtftSource": {
+      "enum": [
+        "stream",
+        "first_byte_approx",
+        "first_token_fallback"
+      ]
+    }
+  }
+}

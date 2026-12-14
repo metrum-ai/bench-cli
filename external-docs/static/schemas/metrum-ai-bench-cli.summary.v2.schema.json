@@ -1,0 +1,288 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.summary.v2.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "metrum-ai-bench-cli.summary.v2"
+    },
+    "attempted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "successes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "error_rate": {
+      "type": "number"
+    },
+    "errors_by_type": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "window_seconds": {
+      "type": "number"
+    },
+    "requests_per_second": {
+      "type": "number"
+    },
+    "completion_tokens_per_second": {
+      "type": "number"
+    },
+    "latency_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "coordinated_omission_latency_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "ttft_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "tpot_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "itl_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "throughput_bins_rps": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "goodput": {
+      "$ref": "#/$defs/GoodputSummary"
+    },
+    "pooled_mixture": {
+      "type": "boolean"
+    },
+    "per_endpoint": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/EndpointSummary"
+      }
+    },
+    "environment": {},
+    "partial": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempted",
+    "successes",
+    "errors",
+    "error_rate",
+    "errors_by_type",
+    "window_seconds",
+    "requests_per_second",
+    "completion_tokens_per_second",
+    "latency_s",
+    "coordinated_omission_latency_s",
+    "ttft_s",
+    "tpot_s",
+    "itl_s",
+    "throughput_bins_rps",
+    "goodput",
+    "pooled_mixture",
+    "per_endpoint",
+    "environment",
+    "partial"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DistSummary": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "percentile_method": {
+          "type": "string"
+        },
+        "p99_unreliable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "min",
+        "max",
+        "avg",
+        "std",
+        "mad",
+        "p50",
+        "p90",
+        "p95",
+        "p99",
+        "percentile_method",
+        "p99_unreliable"
+      ],
+      "additionalProperties": false
+    },
+    "GoodputSummary": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requests_per_second": {
+          "type": "number"
+        },
+        "fraction_of_attempted": {
+          "type": "number"
+        },
+        "thresholds_s": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "count",
+        "requests_per_second",
+        "fraction_of_attempted",
+        "thresholds_s"
+      ],
+      "additionalProperties": false
+    },
+    "EndpointSummary": {
+      "type": "object",
+      "properties": {
+        "attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "successes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latency_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "ttft_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "tpot_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "itl_s": {
+          "$ref": "#/$defs/DistSummary"
+        }
+      },
+      "required": [
+        "attempted",
+        "successes",
+        "errors",
+        "latency_s",
+        "ttft_s",
+        "tpot_s",
+        "itl_s"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

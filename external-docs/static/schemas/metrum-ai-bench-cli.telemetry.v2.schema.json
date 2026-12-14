@@ -1,0 +1,376 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.telemetry.v2.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "t0_wall": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "metrum-ai-bench-cli.telemetry.v2"
+        },
+        "sut": {},
+        "config": {},
+        "telemetry_sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TelemetrySourceStamp"
+          }
+        },
+        "kind": {
+          "const": "run"
+        }
+      },
+      "required": [
+        "run_id",
+        "t0_wall",
+        "tool_version",
+        "schema_version",
+        "config",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "number"
+        },
+        "load": {
+          "type": "number"
+        },
+        "phase": {
+          "$ref": "#/$defs/PhaseKind"
+        },
+        "t_start_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t_end_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "const": "stage"
+        }
+      },
+      "required": [
+        "run_id",
+        "stage",
+        "load",
+        "phase",
+        "t_start_ns",
+        "t_end_ns",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage": {
+          "type": "number"
+        },
+        "warmup": {
+          "type": "boolean"
+        },
+        "t_sched_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t_sent_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t_first_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "t_done_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reasoning_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latency_s": {
+          "type": "number"
+        },
+        "queue_delay_s": {
+          "type": "number"
+        },
+        "service_latency_s": {
+          "type": "number"
+        },
+        "ttft_s": {
+          "type": "number"
+        },
+        "ttft_source": {
+          "type": "string"
+        },
+        "first_reasoning_s": {
+          "type": "number"
+        },
+        "ttft_first_any_s": {
+          "type": "number"
+        },
+        "error": {
+          "type": "string"
+        },
+        "telemetry_at_done": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "queue_sample_age_ms": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "queue_sample_stale": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "const": "request"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "stage",
+        "warmup",
+        "t_sched_ns",
+        "t_sent_ns",
+        "t_done_ns",
+        "success",
+        "input_tokens",
+        "output_tokens",
+        "latency_s",
+        "queue_delay_s",
+        "service_latency_s",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "dropped_telemetry_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "telemetry_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scrape_error_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kind": {
+          "const": "summary"
+        }
+      },
+      "required": [
+        "run_id",
+        "partial",
+        "dropped_telemetry_rows",
+        "request_rows",
+        "telemetry_rows",
+        "scrape_error_rows",
+        "stage_rows",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "t_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "src": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string"
+        },
+        "boundary": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "scrape_error"
+        }
+      },
+      "required": [
+        "run_id",
+        "t_ns",
+        "src",
+        "error",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "t_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "src": {
+          "type": "string"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "mtype": {
+          "$ref": "#/$defs/MetricType"
+        },
+        "scrape_ms": {
+          "type": "number"
+        },
+        "raw": {
+          "type": "number"
+        },
+        "boundary": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "telemetry"
+        }
+      },
+      "required": [
+        "run_id",
+        "t_ns",
+        "src",
+        "metric",
+        "value",
+        "unit",
+        "mtype",
+        "scrape_ms",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "TelemetrySourceStamp": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "clock_offset_ms": {
+          "type": "integer"
+        },
+        "matched_series": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "interval_ms"
+      ],
+      "additionalProperties": false
+    },
+    "PhaseKind": {
+      "enum": [
+        "warmup",
+        "measure"
+      ]
+    },
+    "MetricType": {
+      "enum": [
+        "counter",
+        "gauge",
+        "histogram_bucket",
+        "summary",
+        "unknown"
+      ]
+    }
+  }
+}
