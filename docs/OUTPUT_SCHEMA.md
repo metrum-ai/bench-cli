@@ -135,6 +135,7 @@ Other summary fields:
   pass `--require-sut` must supply `gpu.model`, `gpu.count` (>0),
   `driver_version`, `runtime.name`, `runtime.version`, `runtime.config`, and
   `host_os`. See `--sut`, `--require-sut`, `--redact-hostname`, and `sut init`.
+- `environment.git_sha` records the source commit embedded at build time. Release binaries report a 40-character Git SHA matching Parquet provenance. Builds without source revision metadata report null.
 - `environment.hostname` - may be `null` when `--redact-hostname` (or `--require-sut`, which implies redaction) is set (rc.5). Readers must treat `sut` and `hostname` as optional.
 - `config` - effective run configuration:
   - `run_id` - UUID generated once per run

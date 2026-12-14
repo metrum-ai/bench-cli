@@ -169,7 +169,8 @@ def test_runs(work, output, args_file, metric_port, dummy, bindir):
             compare(output, "telemetry", "llm", run, samples)
             prov_file = output / "provenance" / "modality=llm" / f"run_id={run}" / "part-0.parquet"
             sha = query("SELECT git_sha FROM read_parquet(?)", prov_file)[0]["git_sha"]
-            assert re.fullmatch("[a-f0-9]{40}", sha)
+            assert isinstance(sha, str) and re.fullmatch("[a-f0-9]{40}", sha), sha
+            assert sha == summary["environment"]["git_sha"]
             compare(output, "provenance", "llm", run, [{
                 "tool_version": summary["environment"]["package_version"], "git_sha": sha,
                 "schema_versions": [records[0]["schema_version"], summary["schema_version"],

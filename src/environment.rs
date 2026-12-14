@@ -12,6 +12,7 @@ pub struct Environment {
     pub architecture: &'static str,
     pub cpu_cores: usize,
     pub rustc_version: String,
+    pub git_sha: Option<&'static str>,
     pub package_version: &'static str,
     pub tokio_worker_threads: usize,
     pub tls_backend: &'static str,
@@ -32,6 +33,7 @@ pub fn collect(
             .map(std::num::NonZeroUsize::get)
             .unwrap_or(1),
         rustc_version: env!("RUSTC_VERSION_STRING").to_string(),
+        git_sha: option_env!("BENCH_BUILD_GIT_SHA"),
         package_version: env!("CARGO_PKG_VERSION"),
         tokio_worker_threads: std::thread::available_parallelism()
             .map(std::num::NonZeroUsize::get)

@@ -12,6 +12,14 @@ fn git(args: &[&str]) -> Option<String> {
 }
 
 fn source_revision() -> Option<String> {
+    println!("cargo:rerun-if-env-changed=BENCH_BUILD_GIT_SHA");
+    if let Some(value) = std::env::var_os("BENCH_BUILD_GIT_SHA") {
+        let sha = value
+            .to_str()
+            .filter(|sha| sha.len() == 40 && sha.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .expect("BENCH_BUILD_GIT_SHA must be exactly 40 hexadecimal characters");
+        return Some(sha.to_ascii_lowercase());
+    }
     let package_stamp = std::path::Path::new(".cargo_vcs_info.json");
     if package_stamp.exists() {
         println!("cargo:rerun-if-changed={}", package_stamp.display());
