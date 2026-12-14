@@ -19,6 +19,14 @@
       "title": "cert: generate the SUT file with `sut init --probe` on the host and validate it before measuring",
       "state": "open",
       "labels": []
+    },
+    {
+      "number": 578,
+      "title": "Publish machine-readable JSON Schemas for every versioned output",
+      "state": "open",
+      "labels": [
+        "docs"
+      ]
     }
   ]
 }

@@ -148,3 +148,30 @@ in completion order, with a time-bounded writer flush. Join telemetry samples
 to measured stages by monotonic `t_ns`. Offline analysis only (Python/DuckDB recipes in the
 repository). Full field tables: repository `docs/OUTPUT_SCHEMA.md` and
 `docs/TELEMETRY.md`.
+
+## Published output contracts
+
+Select the Draft 2020-12 schema matching the emitted version. For telemetry, the opening run row identifies the version for the entire stream. Breaking changes require a new version file. Additive fields update the existing schema. Strategic CSV uses the column order in the schema’s required array. Empty optional cells represent missing values.
+
+- [metrum-ai-bench-cli.compare.v1](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.compare.v1.schema.json)
+- [metrum-ai-bench-cli.cross-run.v1](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.cross-run.v1.schema.json)
+- [metrum-ai-bench-cli.request.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.request.v2.schema.json)
+- [metrum-ai-bench-cli.request.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.request.v3.schema.json)
+- [metrum-ai-bench-cli.request.v4](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.request.v4.schema.json)
+- [metrum-ai-bench-cli.request.v5](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.request.v5.schema.json)
+- [metrum-ai-bench-cli.sse-trace.v1](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.sse-trace.v1.schema.json)
+- [metrum-ai-bench-cli.strategic-request-csv.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.strategic-request-csv.v3.schema.json)
+- [metrum-ai-bench-cli.strategic.v1](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.strategic.v1.schema.json)
+- [metrum-ai-bench-cli.strategic.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.strategic.v2.schema.json)
+- [metrum-ai-bench-cli.strategic.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.strategic.v3.schema.json)
+- [metrum-ai-bench-cli.summary.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.summary.v2.schema.json)
+- [metrum-ai-bench-cli.summary.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.summary.v3.schema.json)
+- [metrum-ai-bench-cli.summary.v4](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.summary.v4.schema.json)
+- [metrum-ai-bench-cli.summary.v5](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.summary.v5.schema.json)
+- [metrum-ai-bench-cli.telemetry.v1](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.telemetry.v1.schema.json)
+- [metrum-ai-bench-cli.telemetry.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.telemetry.v2.schema.json)
+- [metrum-ai-bench-cli.telemetry.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.telemetry.v3.schema.json)
+- [metrum-ai-bench.request.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench.request.v2.schema.json)
+- [metrum-ai-bench.request.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench.request.v3.schema.json)
+- [metrum-ai-bench.summary.v2](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench.summary.v2.schema.json)
+- [metrum-ai-bench.summary.v3](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench.summary.v3.schema.json)

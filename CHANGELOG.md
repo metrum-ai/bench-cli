@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Publish versioned JSON Schemas for output rows and strategic CSV columns on the docs site and as release assets.
+
 - Retire downstream wrapper certification (BC-INTEG-001). Schema migration certification covers the versioned CLI output, golden fields and in-repo consumer fixture.
 
 - Certification now includes `scripts/validation/perf/runner.sh` in the frozen inputs for every lane. Docker freeze hashes will change the next time a manifest is generated.

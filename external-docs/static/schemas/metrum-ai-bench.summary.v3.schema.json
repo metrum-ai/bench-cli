@@ -1,0 +1,753 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench.summary.v3.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "metrum-ai-bench.summary.v3"
+    },
+    "attempted": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "successes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "error_rate": {
+      "type": "number"
+    },
+    "errors_by_type": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "window_seconds": {
+      "type": "number"
+    },
+    "requests_per_second": {
+      "type": "number"
+    },
+    "usage_missing_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completion_tokens_per_second": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completion_tokens_source": {
+      "type": "string"
+    },
+    "latency_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "coordinated_omission_latency_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "ttft_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "tpot_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "itl_s": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "throughput_bins_rps": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "goodput": {
+      "$ref": "#/$defs/GoodputSummary"
+    },
+    "pooled_mixture": {
+      "type": "boolean"
+    },
+    "per_endpoint": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/EndpointSummary"
+      }
+    },
+    "environment": {},
+    "sut": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Sut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "config": {
+      "$ref": "#/$defs/EffectiveRunConfig"
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempted",
+    "successes",
+    "errors",
+    "error_rate",
+    "errors_by_type",
+    "window_seconds",
+    "requests_per_second",
+    "usage_missing_count",
+    "completion_tokens_per_second",
+    "latency_s",
+    "coordinated_omission_latency_s",
+    "ttft_s",
+    "tpot_s",
+    "itl_s",
+    "throughput_bins_rps",
+    "goodput",
+    "pooled_mixture",
+    "per_endpoint",
+    "environment",
+    "sut",
+    "partial"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DistSummary": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "percentile_method": {
+          "type": "string"
+        },
+        "p90_unreliable": {
+          "type": "boolean"
+        },
+        "p95_unreliable": {
+          "type": "boolean"
+        },
+        "p99_unreliable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "min",
+        "max",
+        "avg",
+        "std",
+        "mad",
+        "p50",
+        "p90",
+        "p95",
+        "p99",
+        "percentile_method",
+        "p90_unreliable",
+        "p95_unreliable",
+        "p99_unreliable"
+      ],
+      "additionalProperties": false
+    },
+    "GoodputSummary": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requests_per_second": {
+          "type": "number"
+        },
+        "fraction_of_attempted": {
+          "type": "number"
+        },
+        "thresholds_s": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "count",
+        "requests_per_second",
+        "fraction_of_attempted",
+        "thresholds_s"
+      ],
+      "additionalProperties": false
+    },
+    "EndpointSummary": {
+      "type": "object",
+      "properties": {
+        "attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "successes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latency_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "ttft_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "tpot_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "itl_s": {
+          "$ref": "#/$defs/DistSummary"
+        }
+      },
+      "required": [
+        "attempted",
+        "successes",
+        "errors",
+        "latency_s",
+        "ttft_s",
+        "tpot_s",
+        "itl_s"
+      ],
+      "additionalProperties": false
+    },
+    "SutGpu": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_gb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "count",
+        "memory_gb"
+      ],
+      "additionalProperties": false
+    },
+    "SutRuntime": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "config": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "config"
+      ],
+      "additionalProperties": false
+    },
+    "SutModel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantization": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "quantization"
+      ],
+      "additionalProperties": false
+    },
+    "Sut": {
+      "type": "object",
+      "properties": {
+        "provenance": {
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutGpu"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_gb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutRuntime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "host_os": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extra": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "provenance",
+        "name",
+        "vendor",
+        "gpu",
+        "cpu",
+        "memory_gb",
+        "driver_version",
+        "runtime",
+        "model",
+        "host_os",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "LoadBalancer": {
+      "enum": [
+        "round_robin",
+        "least_inflight"
+      ]
+    },
+    "EffectiveCommonArgs": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warmup_requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "arrival": {
+          "type": "string"
+        },
+        "max_concurrency": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "load_balancer": {
+          "$ref": "#/$defs/LoadBalancer"
+        },
+        "ignore_eos": {
+          "type": "boolean"
+        },
+        "min_tokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "extra_body_json": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "system_prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unique_prompts": {
+          "type": "boolean"
+        },
+        "tokenizer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "throughput_bin_seconds": {
+          "type": "number"
+        },
+        "insecure": {
+          "type": "boolean"
+        },
+        "ca_cert": {
+          "type": "string"
+        },
+        "fail_on_error": {
+          "type": "boolean"
+        },
+        "sut": {
+          "type": "string"
+        },
+        "require_sut": {
+          "type": "boolean"
+        },
+        "redact_hostname": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seed",
+        "warmup_requests",
+        "request_rate",
+        "arrival",
+        "max_concurrency",
+        "load_balancer",
+        "ignore_eos",
+        "min_tokens",
+        "extra_body_json",
+        "system_prompt",
+        "unique_prompts",
+        "tokenizer",
+        "slos",
+        "throughput_bin_seconds",
+        "insecure",
+        "fail_on_error",
+        "require_sut",
+        "redact_hostname"
+      ],
+      "additionalProperties": false
+    },
+    "EffectiveRunConfig": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "common": {
+          "$ref": "#/$defs/EffectiveCommonArgs"
+        },
+        "effective_max_concurrency": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effective_system_prompt": {
+          "type": "string"
+        },
+        "body_template": {},
+        "unique_prompt_nonce_template": {
+          "type": "string"
+        },
+        "modality": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "run_id",
+        "common",
+        "effective_max_concurrency",
+        "body_template"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

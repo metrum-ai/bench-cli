@@ -36,6 +36,16 @@
           "criteria": "Both frozen CLI versions accept the probed SUT before workload issuance and the case retains the SUT digest."
         }
       }
+    },
+    "578": {
+      "surface": "client",
+      "cases": {
+        "BC-SCHEMA-003": {
+          "runtime": "CPU dummy model server",
+          "image": null,
+          "criteria": "Validate real output rows against the published schemas and compare the ordered CSV header."
+        }
+      }
     }
   }
 }

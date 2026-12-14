@@ -72,7 +72,7 @@ jobs:
           METRUM_BENCH_REQUIRE_DUMMY: '1'
           METRUM_BENCH_DUMMY_BIN: ${{ runner.temp }}/dummy-model-server
         run: |
-          cargo --locked test --test e2e_catalog_reasoning --test certification_modes --test certification_math --test certification_strategic --test schema_history --test schema_migration
+          cargo --locked test --test e2e_catalog_reasoning --test certification_modes --test certification_math --test certification_strategic --test output_schemas --test schema_history --test schema_migration
           python3 -m unittest discover -s scripts/validation/cert -p 'test*.py' -v
       - name: Packaging dry-run and full tracked docs tree
         if: steps.decision.outputs.run == 'true'

@@ -1,0 +1,355 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.request.v4.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "metrum-ai-bench-cli.request.v4"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "phase": {
+      "$ref": "#/$defs/Phase"
+    },
+    "endpoint": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "send_offset_s": {
+      "type": "number"
+    },
+    "scheduled_offset_s": {
+      "type": "number"
+    },
+    "queue_delay_s": {
+      "type": "number"
+    },
+    "latency_s": {
+      "type": "number"
+    },
+    "first_byte_s": {
+      "type": "number"
+    },
+    "connect_s": {
+      "type": "number"
+    },
+    "connection_reused": {
+      "type": "boolean"
+    },
+    "dns_s": {
+      "type": "number"
+    },
+    "bytes_sent": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "receive_s": {
+      "type": "number"
+    },
+    "bytes_received": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "chunks_received": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ttft_s": {
+      "type": "number"
+    },
+    "ttft_source": {
+      "$ref": "#/$defs/TtftSource"
+    },
+    "prefill_s": {
+      "type": "number"
+    },
+    "decode_s": {
+      "type": "number"
+    },
+    "decode_tok_s": {
+      "type": "number"
+    },
+    "first_reasoning_s": {
+      "type": "number"
+    },
+    "ttft_first_any_s": {
+      "type": "number"
+    },
+    "finish_reason": {
+      "type": "string"
+    },
+    "itl_s": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "in_flight_at_send": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "prompt_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completion_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reasoning_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "visible_completion_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tokenized_prompt_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tokenized_completion_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "usage_missing": {
+      "type": "boolean"
+    },
+    "modality_metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "modality_labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "error": {
+      "$ref": "#/$defs/RequestError"
+    },
+    "partial": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "seq",
+    "phase",
+    "endpoint",
+    "started_at",
+    "completed_at",
+    "queue_delay_s",
+    "latency_s",
+    "prompt_tokens",
+    "completion_tokens",
+    "total_tokens",
+    "reasoning_tokens",
+    "visible_completion_tokens",
+    "usage_missing",
+    "partial"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Phase": {
+      "enum": [
+        "warmup",
+        "measure",
+        "drain"
+      ]
+    },
+    "TtftSource": {
+      "enum": [
+        "stream",
+        "first_byte_approx",
+        "first_token_fallback"
+      ]
+    },
+    "RequestError": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "timeout"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "connect"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "http_status"
+            },
+            "status": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "rate_limit"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "stream_truncated"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "parse_error"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "no_output_token"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "reasoning_truncated"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "usage_missing"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "api_error"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "other"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

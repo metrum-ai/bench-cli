@@ -469,6 +469,7 @@ jobs:
           prerelease: ${{ steps.release-kind.outputs.prerelease == 'true' }}
           generate_release_notes: false
           files: |
+            external-docs/static/schemas/*.schema.json
             *.tar.gz
             *.sha256
             *.sigstore.json

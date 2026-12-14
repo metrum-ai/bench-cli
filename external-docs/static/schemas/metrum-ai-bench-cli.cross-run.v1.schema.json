@@ -1,0 +1,209 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.cross-run.v1.schema.json",
+  "type": "object",
+  "properties": {
+    "runs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "requests_per_second": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "requests_per_second_ci95": {
+      "$ref": "#/$defs/ConfidenceInterval"
+    },
+    "completion_tokens_per_second": {
+      "$ref": "#/$defs/DistSummary"
+    },
+    "completion_tokens_per_second_ci95": {
+      "$ref": "#/$defs/ConfidenceInterval"
+    },
+    "schema_version": {
+      "const": "metrum-ai-bench-cli.cross-run.v1"
+    }
+  },
+  "required": [
+    "runs",
+    "requests_per_second",
+    "requests_per_second_ci95",
+    "completion_tokens_per_second",
+    "completion_tokens_per_second_ci95",
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "DistSummary": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "percentile_method": {
+          "type": "string"
+        },
+        "p90_unreliable": {
+          "type": "boolean"
+        },
+        "p95_unreliable": {
+          "type": "boolean"
+        },
+        "p99_unreliable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "min",
+        "max",
+        "avg",
+        "std",
+        "mad",
+        "p50",
+        "p90",
+        "p95",
+        "p99",
+        "percentile_method",
+        "p90_unreliable",
+        "p95_unreliable",
+        "p99_unreliable"
+      ],
+      "additionalProperties": false
+    },
+    "ConfidenceInterval": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "number"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resamples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "low",
+        "high",
+        "resamples",
+        "method"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

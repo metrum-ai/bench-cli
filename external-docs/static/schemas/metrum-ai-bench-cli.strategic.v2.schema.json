@@ -1,0 +1,1480 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/schemas/metrum-ai-bench-cli.strategic.v2.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "metrum-ai-bench-cli.strategic.v2"
+    },
+    "tool_version": {
+      "type": "string"
+    },
+    "environment": {},
+    "config": {},
+    "points": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SweepPoint"
+      }
+    },
+    "knee": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SweepPoint"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "knee_detection": {
+      "$ref": "#/$defs/KneeDetection"
+    },
+    "server_metrics": {
+      "$ref": "#/$defs/ServerMetrics"
+    },
+    "sut": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Sut"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "records_csv": {
+      "type": "string"
+    },
+    "html_report": {
+      "type": "string"
+    },
+    "partial": {
+      "type": "boolean"
+    },
+    "ndjson": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dropped_telemetry_rows": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool_version",
+    "environment",
+    "config",
+    "points",
+    "knee",
+    "knee_detection",
+    "server_metrics",
+    "sut",
+    "records_csv",
+    "html_report",
+    "partial",
+    "ndjson",
+    "dropped_telemetry_rows"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "TtftCoverage": {
+      "type": "object",
+      "properties": {
+        "measured": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "visible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reasoning_only": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reasoning_truncated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "no_token": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_visible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stream": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_token_fallback": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_byte_approx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolved": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "measured",
+        "visible",
+        "reasoning_only",
+        "reasoning_truncated",
+        "no_token",
+        "missing_visible",
+        "stream",
+        "first_token_fallback",
+        "first_byte_approx",
+        "unresolved"
+      ],
+      "additionalProperties": false
+    },
+    "DistSummary": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "percentile_method": {
+          "type": "string"
+        },
+        "p90_unreliable": {
+          "type": "boolean"
+        },
+        "p95_unreliable": {
+          "type": "boolean"
+        },
+        "p99_unreliable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "n",
+        "min",
+        "max",
+        "avg",
+        "std",
+        "mad",
+        "p50",
+        "p90",
+        "p95",
+        "p99",
+        "percentile_method",
+        "p90_unreliable",
+        "p95_unreliable",
+        "p99_unreliable"
+      ],
+      "additionalProperties": false
+    },
+    "ObservedConcurrency": {
+      "type": "object",
+      "properties": {
+        "cap": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_flight_p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_flight_max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cap_engagement_fraction": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acquire_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wait_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "cap",
+        "in_flight_mean",
+        "in_flight_p50",
+        "in_flight_max",
+        "cap_engagement_fraction",
+        "acquire_count",
+        "wait_count"
+      ],
+      "additionalProperties": false
+    },
+    "TimeWeightedStat": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_avg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "n",
+        "avg",
+        "active_avg",
+        "max",
+        "active_s"
+      ],
+      "additionalProperties": false
+    },
+    "IslOslValidation": {
+      "type": "object",
+      "properties": {
+        "isl_target": {
+          "type": "number"
+        },
+        "osl_target": {
+          "type": "number"
+        },
+        "isl_tolerance": {
+          "type": "number"
+        },
+        "osl_tolerance": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string"
+        },
+        "length_basis": {
+          "type": "string"
+        },
+        "isl_mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isl_p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "osl_mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "osl_p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isl_mismatch_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "osl_mismatch_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compared": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "isl_tolerance",
+        "osl_tolerance",
+        "isl_mean",
+        "isl_p50",
+        "osl_mean",
+        "osl_p50",
+        "isl_mismatch_count",
+        "osl_mismatch_count",
+        "compared"
+      ],
+      "additionalProperties": false
+    },
+    "ImageDigests": {
+      "type": "object",
+      "properties": {
+        "images": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "distinct": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "images",
+        "distinct"
+      ],
+      "additionalProperties": false
+    },
+    "SweepPoint": {
+      "type": "object",
+      "properties": {
+        "ttft_coverage": {
+          "$ref": "#/$defs/TtftCoverage"
+        },
+        "ttft_first_any_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "fallback_ttft_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "observed_reasoning_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "observed_reasoning_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_visible_completion_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "observed_visible_completion_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "load": {
+          "type": "number"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "throughput": {
+          "type": "number"
+        },
+        "latency_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "p50_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p99_unreliable": {
+          "type": "boolean"
+        },
+        "error_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validity_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "goodput": {
+          "type": "number"
+        },
+        "goodput_equals_throughput": {
+          "type": "boolean"
+        },
+        "slo_thresholds_s": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "user_tps": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "users_at_slo": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "users_meeting_user_tps": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completion_tokens_per_second": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completion_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input_tokens_per_second": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_tokens_per_second": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prefill_tps_per_user": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "time_to_second_token_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "cost_per_million_output_tokens": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_concurrency": {
+          "$ref": "#/$defs/ObservedConcurrency"
+        },
+        "effective_concurrency": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "effective_prefill_concurrency": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "effective_decode_concurrency": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "tokens_in_flight": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "effective_prefill_throughput": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "effective_decode_throughput": {
+          "$ref": "#/$defs/TimeWeightedStat"
+        },
+        "connect_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "prefill_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "decode_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "decode_tok_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "ttft_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "first_byte_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "queue_delay_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "first_reasoning_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "dns_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "receive_s": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "bytes_sent": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "bytes_received": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "chunks_received": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "connections_reused": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connection_reuse_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "isl_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "osl_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "reasoning_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "reasoning_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "visible_completion_tokens": {
+          "$ref": "#/$defs/DistSummary"
+        },
+        "visible_completion_tokens_total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ttft_approx_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ttft_warning": {
+          "type": "string"
+        },
+        "isl_osl": {
+          "$ref": "#/$defs/IslOslValidation"
+        },
+        "modality_metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DistSummary"
+          }
+        },
+        "image_digests": {
+          "$ref": "#/$defs/ImageDigests"
+        },
+        "config": {}
+      },
+      "required": [
+        "ttft_coverage",
+        "ttft_first_any_s",
+        "fallback_ttft_s",
+        "observed_reasoning_tokens",
+        "observed_reasoning_tokens_total",
+        "observed_visible_completion_tokens",
+        "observed_visible_completion_tokens_total",
+        "load",
+        "n",
+        "errors",
+        "throughput",
+        "latency_s",
+        "p50_s",
+        "p95_s",
+        "p99_s",
+        "p99_unreliable",
+        "error_rate",
+        "validity_rate",
+        "goodput",
+        "goodput_equals_throughput",
+        "user_tps",
+        "users_at_slo",
+        "users_meeting_user_tps",
+        "completion_tokens_per_second",
+        "prompt_tokens_total",
+        "completion_tokens_total",
+        "input_tokens_per_second",
+        "total_tokens_per_second",
+        "prefill_tps_per_user",
+        "time_to_second_token_s",
+        "cost_per_million_output_tokens",
+        "effective_concurrency",
+        "effective_prefill_concurrency",
+        "effective_decode_concurrency",
+        "tokens_in_flight",
+        "effective_prefill_throughput",
+        "effective_decode_throughput",
+        "connect_s",
+        "prefill_s",
+        "decode_s",
+        "decode_tok_s",
+        "ttft_s",
+        "first_byte_s",
+        "queue_delay_s",
+        "first_reasoning_s",
+        "dns_s",
+        "receive_s",
+        "bytes_sent",
+        "bytes_received",
+        "chunks_received",
+        "connections_reused",
+        "connection_reuse_rate",
+        "isl_tokens",
+        "osl_tokens",
+        "reasoning_tokens",
+        "reasoning_tokens_total",
+        "visible_completion_tokens",
+        "visible_completion_tokens_total"
+      ],
+      "additionalProperties": false
+    },
+    "KneeReason": {
+      "enum": [
+        "insufficient_points",
+        "missing_latency",
+        "flat_curve",
+        "no_bend"
+      ]
+    },
+    "KneeMethod": {
+      "enum": [
+        "kneedle",
+        "saturation"
+      ]
+    },
+    "KneeDetection": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KneeReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KneeMethod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "p95_rise": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "saturated_index": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_p95_rise": {
+          "type": "number"
+        },
+        "min_marginal_gain": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_error_rate_rise": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "index",
+        "reason",
+        "points",
+        "min_points",
+        "method",
+        "p95_rise",
+        "saturated_index",
+        "min_p95_rise",
+        "min_marginal_gain",
+        "max_error_rate_rise"
+      ],
+      "additionalProperties": false
+    },
+    "ServerMetrics": {
+      "type": "object",
+      "properties": {
+        "kv_cache_usage": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "preemptions": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requests_running": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requests_waiting": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kv_cache_usage",
+        "preemptions",
+        "requests_running",
+        "requests_waiting"
+      ],
+      "additionalProperties": false
+    },
+    "SutGpu": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_gb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "count",
+        "memory_gb"
+      ],
+      "additionalProperties": false
+    },
+    "SutRuntime": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "config": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "config"
+      ],
+      "additionalProperties": false
+    },
+    "SutKernelEvidence": {
+      "type": "object",
+      "properties": {
+        "kernel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "graph_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "log_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kernel",
+        "graph_mode",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "SutQualityEvidence": {
+      "type": "object",
+      "properties": {
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "n": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "errors": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "uri",
+        "sha256",
+        "n",
+        "errors",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "SutModel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quantization": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kv_dtype": {
+          "type": "string"
+        },
+        "kernel_evidence": {
+          "$ref": "#/$defs/SutKernelEvidence"
+        },
+        "quality_evidence": {
+          "$ref": "#/$defs/SutQualityEvidence"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "quantization"
+      ],
+      "additionalProperties": false
+    },
+    "SutCost": {
+      "type": "object",
+      "properties": {
+        "price_per_hour": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "price_per_hour"
+      ],
+      "additionalProperties": false
+    },
+    "Sut": {
+      "type": "object",
+      "properties": {
+        "provenance": {
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vendor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutGpu"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_gb": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutRuntime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SutModel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "host_os": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost": {
+          "$ref": "#/$defs/SutCost"
+        },
+        "field_provenance": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "extra": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "provenance",
+        "name",
+        "vendor",
+        "gpu",
+        "cpu",
+        "memory_gb",
+        "driver_version",
+        "runtime",
+        "model",
+        "host_os",
+        "notes"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
