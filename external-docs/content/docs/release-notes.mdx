@@ -598,3 +598,7 @@ Darwin targets. Compile-free smoke jobs unpack each archive and run
 See the repository [CHANGELOG](https://github.com/metrum-ai/bench-cli/blob/main/CHANGELOG.md)
 for 1.0.0-rc.2 and prior entries, including measurement residual fixes and
 OSS-readiness documentation.
+
+## Planned v1.10 certification coverage
+
+Live LLM checks use Qwen3.8-27B on 80–96 GB GPUs. Reasoning and GPU checks use the official FP8 checkpoint. The two-server check requires 96 GB of GPU memory. Performance comparisons use the previous release's configuration for both binaries. The release certification catalog identifies the pinned checkpoint revision for each case.

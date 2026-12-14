@@ -58,7 +58,7 @@ class FreezeCaseTests(unittest.TestCase):
             binary.chmod(0o755)
             pin = freeze_case.pin(binary)
             fixture = bind({"candidate_sha": "a" * 40, "candidate": pin}, root)
-            config = {"mode": "native", "model": "Qwen/Qwen3-8B", "revision": "b" * 40,
+            config = {"mode": "native", "model": "Qwen/Qwen3.8-27B-FP8", "revision": 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81',
                       "port": 8000, "proxy_port": 8001, "owner": "fixture", "evidence_link": "fixture",
                       "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"],
                       "prompt_sets": {"default": pin},
@@ -77,7 +77,7 @@ class FreezeCaseTests(unittest.TestCase):
             sut.write_text(json.dumps({"host_os": "Linux", "memory_gb": 128, "gpu": {"memory_gb": 48}}))
             args = SimpleNamespace(build_receipt=Path(fixture["build_receipt"]["path"]), selection=selection,
                                    catalog=catalog, case=case, lane_manifest=lane, candidate=binary, baseline=binary,
-                                   sut=sut, tokenizer=binary, tokenizer_revision="b" * 40, all_smi=binary, input=[],
+                                   sut=sut, tokenizer=binary, tokenizer_revision=config["revision"], all_smi=binary, input=[],
                                    command_json=None, out=root / "frozen.json", run_out=root / "run")
             with patch("tokenizer_probe.probe"):
                 manifest = freeze_case.freeze(args)

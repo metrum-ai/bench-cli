@@ -46,6 +46,21 @@
           "criteria": "Validate real output rows against the published schemas and compare the ordered CSV header."
         }
       }
+    },
+    "580": {
+      "surface": "engine",
+      "cases": {
+        "BC-LIVE-001": {
+          "runtime": "vLLM",
+          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "criteria": "Validate the pinned BF16 model revision in the frozen manifest and issue the complete live LLM workload."
+        },
+        "BC-REASON-004": {
+          "runtime": "vLLM",
+          "image": "vllm/vllm-openai@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90",
+          "criteria": "Validate the official FP8 checkpoint and compare reasoning events to the measured first-any and visible-answer clocks."
+        }
+      }
     }
   }
 }

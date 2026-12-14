@@ -15,8 +15,8 @@ class StructuralManifestTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.file = self.root / 'lane.json'
         binary = manifest_tool.sha256_file('/bin/true')
-        self.config = {'image': 'synthetic/image@sha256:' + '0' * 64, 'model': 'Qwen/Qwen3-8B',
-                       'revision': 'b' * 40, 'port': 19001, 'proxy_port': 19002,
+        self.config = {'image': 'synthetic/image@sha256:' + '0' * 64, 'model': 'Qwen/Qwen3.8-27B-FP8',
+                       'revision': 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81', 'port': 19001, 'proxy_port': 19002,
                        'server_flags': ['--reasoning-parser', 'qwen3', '--no-enable-prefix-caching'],
                        'owner': 'fixture', 'evidence_link': 'fixture',
                        'prompt_sets': {'default': {'generated_input': 'prompts'}}}
@@ -48,13 +48,18 @@ class StructuralManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unique validated'):
             self.load({'prompts'})
 
+    def test_detects_wrong_checkpoint_revision(self):
+        self.config['revision'] = '0' * 40
+        with self.assertRaisesRegex(ValueError, 'requires pinned'):
+            self.load({'prompts'})
+
     def test_structural_mode_keeps_model_and_server_criteria(self):
         self.config['server_flags'].remove('--no-enable-prefix-caching')
         with self.assertRaisesRegex(ValueError, 'disabled prefix caching'):
             self.load({'prompts'})
         self.config['server_flags'].append('--no-enable-prefix-caching')
         self.config['model'] = 'synthetic/other-model'
-        with self.assertRaisesRegex(ValueError, 'pinned Qwen3-8B'):
+        with self.assertRaisesRegex(ValueError, 'requires pinned'):
             self.load({'prompts'})
 
 

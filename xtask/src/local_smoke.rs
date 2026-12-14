@@ -170,7 +170,7 @@ pub fn run(args: LocalSmokeArgs) -> Result<()> {
         std::thread::sleep(std::time::Duration::from_secs(5));
     }
     let model_default = match args.modality.as_str() {
-        "llm" => "Qwen/Qwen3-8B",
+        "llm" => "Qwen/Qwen3.8-27B",
         "vlm" => "Qwen/Qwen3-VL-8B-Instruct",
         "asr" => "openai/whisper-large-v3-turbo",
         _ => "Tongyi-MAI/Z-Image-Turbo",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
-"""Prospective r3: two real 8B servers on one NVIDIA GPU; no mock fallback."""
+"""Prospective r3: two real 27B FP8 servers on one NVIDIA GPU; no mock fallback."""
 import argparse
 import datetime as dt
 import json
@@ -54,8 +54,8 @@ def run(args, config):
     memory = subprocess.run(['nvidia-smi', '--id=' + os.environ['CUDA_VISIBLE_DEVICES'], '--query-gpu=memory.total',
                              '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=30, check=True)
     total_mib = int(memory.stdout.strip())
-    if total_mib * 1024 * 1024 < 48_000_000_000:
-        raise ValueError('GPU reports less than 48GB; no mock replacement')
+    if total_mib * 1024 * 1024 < 96_000_000_000:
+        raise ValueError('GPU reports less than 96GB; no mock replacement')
     (evidence / 'g5-endpoints-memory.txt').write_text(memory.stdout, encoding='utf-8')
     is_native = config.get("mode") == "native"
     control_env = native_lane.lane_environment() if is_native else None
@@ -198,7 +198,7 @@ def main():
                            'candidate_binary_sha256': manifest_tool.sha256_file(args.candidate),
                            'baseline_binary_sha256': manifest_tool.sha256_file(args.baseline),
                            'manifest_sha256': manifest_tool.sha256_file(args.manifest)},
-              'observed_values': observed, 'thresholds': {'minimum_gpu_memory_bytes': 48_000_000_000,
+              'observed_values': observed, 'thresholds': {'minimum_gpu_memory_bytes': 96_000_000_000,
                   'gpu_memory_utilization_each': 0.45, 'real_servers': 2}, 'evidence_paths': files}
     result_writer.write_record(args.out, record)
     return 0 if passed else 1

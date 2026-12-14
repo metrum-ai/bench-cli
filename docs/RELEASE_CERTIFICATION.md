@@ -268,3 +268,9 @@ Before starting the server, the launcher runs `sut init --probe` and exercises
 loopback CPU fixture. Setup failures retain the parser error in the attempt.
 The measured record retains `evidence/sut.json` and its SHA-256 in
 `input_hashes.sut`.
+
+## Catalog revision for v1.10.0
+
+Issue [#580](https://github.com/metrum-ai/bench-cli/issues/580) refreshes the live LLM, reasoning, hardware and GPU lanes to exercise current reasoning and tool-call streams. L1 uses the [official BF16 checkpoint](https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0) on an 80–96 GB GPU. The reasoning and GPU lanes use the [official FP8 checkpoint](https://huggingface.co/Qwen/Qwen3.8-27B-FP8/tree/c3a462cc3d38cf351f3b26cbd763469eeb74ef81) so one server fits the 48 GB GPU class. BC-GPU-015 requires 96 GB for two concurrent FP8 servers, each limited to 45% of device memory. Pass the full revision in the lane manifest. G1 uses the `qwen3` reasoning parser and the `qwen3_xml` tool parser for the checkpoint's XML function calls.
+
+Record BC-PERF-001, BC-PERF-002, BC-PERF-003 and BC-COMP-001 in the certification report under their previous-release configuration. Both binaries use the same frozen serving stack, model, workload and thresholds. BC-PERF-003 retains the 8B model. The revision applies to this release's functional cases. Any performance rebaseline for the next release requires a new reviewed baseline.

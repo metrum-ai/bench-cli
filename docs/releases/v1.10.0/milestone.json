@@ -27,6 +27,14 @@
       "labels": [
         "docs"
       ]
+    },
+    {
+      "number": 580,
+      "title": "cert: move live and GPU cases to a current Qwen3.8-27B-class model",
+      "state": "open",
+      "labels": [
+        "ci"
+      ]
     }
   ]
 }
