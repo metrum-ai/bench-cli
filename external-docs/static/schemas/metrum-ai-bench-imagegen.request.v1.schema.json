@@ -1,0 +1,222 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-imagegen.request.v1.schema.json",
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string"
+    },
+    "prompt_id": {
+      "type": "string"
+    },
+    "prompt_sha256": {
+      "type": "string"
+    },
+    "endpoint_name": {
+      "type": "string"
+    },
+    "endpoint_url": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "latency_ms": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string"
+    },
+    "http_status": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "n_requested": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "n_returned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size": {
+      "type": "string"
+    },
+    "response_format": {
+      "type": "string"
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "image_artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ImageArtifact"
+      }
+    },
+    "response_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AttemptRecord"
+      }
+    },
+    "error_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "error_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "metrum-ai-bench-imagegen.request.v1"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "scenario": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "request_id",
+    "prompt_id",
+    "prompt_sha256",
+    "endpoint_name",
+    "endpoint_url",
+    "started_at",
+    "completed_at",
+    "latency_ms",
+    "status",
+    "http_status",
+    "n_requested",
+    "n_returned",
+    "size",
+    "response_format",
+    "seed",
+    "image_artifacts",
+    "response_bytes",
+    "attempts",
+    "error_type",
+    "error_message",
+    "schema_version",
+    "tool",
+    "scenario",
+    "model"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ImageArtifact": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "index",
+        "path",
+        "sha256",
+        "bytes",
+        "mime_type",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "AttemptRecord": {
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endpoint_name": {
+          "type": "string"
+        },
+        "http_status": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latency_ms": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "attempt",
+        "endpoint_name",
+        "http_status",
+        "latency_ms"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
