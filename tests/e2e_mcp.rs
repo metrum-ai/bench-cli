@@ -186,6 +186,16 @@ fn catalog_mcp_workflow_and_limits() {
         config["workloads"][modality] = json!({"modality":modality,"model":"dummy","dataset":dataset,"endpoints_file":endpoints});
     }
     config["workloads"]["parquet"] = json!({"modality":"llm","model":"dummy","dataset":"prompts.jsonl","endpoints_file":"endpoints.json","output_format":"parquet","telemetry":"telemetry.yaml"});
+    std::fs::write(
+        dir.join("sut.json"),
+        json!({"gpu":{"count":2,"model":"test"},"runtime":{"name":"dummy","version":"1"}})
+            .to_string(),
+    )
+    .unwrap();
+    config["workloads"]["chat"]["sut"] = json!("sut.json");
+    let archive = dir.join("archived-run.json");
+    std::fs::write(&archive, "{}").unwrap();
+    config["analytics_archives"] = json!({"fixture":"archived-run.json"});
     std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
     let mut c = Client::start(dir);
     let init=c.rpc("initialize",json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"protocol-test","version":"1"}}));
@@ -205,7 +215,7 @@ fn catalog_mcp_workflow_and_limits() {
     )
     .unwrap();
     let tools = c.rpc("tools/list", json!({}));
-    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 8);
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 9);
     assert_eq!(
         c.rpc("resources/list", json!({}))["result"]["resources"],
         json!([])
@@ -268,7 +278,7 @@ fn catalog_mcp_workflow_and_limits() {
             .map(|e| e.path().join(id.as_str().unwrap()).join("requests.jsonl"))
             .find(|p| p.is_file())
             .unwrap();
-        let cli_text = std::fs::read_to_string(disk).unwrap();
+        let cli_text = std::fs::read_to_string(&disk).unwrap();
         assert!(
             cli_text.contains(SECRET),
             "positive control for credential redaction"
@@ -288,6 +298,64 @@ fn catalog_mcp_workflow_and_limits() {
             .iter()
             .filter(|r| r["schema_version"] == metrum_ai_bench::record::SCHEMA_VERSION_REQUEST)
             .all(|r| r["run_id"] == id));
+        let manifest = dir.join("analysis.json");
+        let telem = disk.with_file_name("telemetry.ndjson");
+        let options =
+            json!({"point":{"ttft_s":1.0,"reasoning_enabled":false,"cache_hit_share":0.0}});
+        c.rejected("analyze_runs", json!({"runs":[{"run_id":id}]}));
+        std::fs::write(
+            &manifest,
+            serde_json::to_vec(
+                &json!({"runs":[{"data_log":disk,"telemetry":telem}],"options":options}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_metrum-ai-bench-cli"))
+            .arg("analytics")
+            .arg("--manifest")
+            .arg(&manifest)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let cli_analysis: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let mcp_analysis = c.ok(
+            "analyze_runs",
+            json!({"runs":[{"run_id":id}],"options":options}),
+        );
+        assert_eq!(mcp_analysis, cli_analysis);
+        assert_eq!(mcp_analysis["points"][0]["normalization"]["gpu_count"], 2);
+        std::fs::write(
+            &archive,
+            serde_json::to_vec(&json!({"runs":[{"data_log":disk,"telemetry":telem}]})).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            c.ok(
+                "analyze_runs",
+                json!({"runs":[{"archive":"fixture"}],"options":options})
+            ),
+            cli_analysis
+        );
+        c.rejected(
+            "analyze_runs",
+            json!({"runs":[{"archive":"../../config.json"}]}),
+        );
+        let schema: Value = serde_json::from_str(include_str!(
+            "../external-docs/static/schemas/metrum-ai-bench-cli.analytics.v1.schema.json"
+        ))
+        .unwrap();
+        assert!(jsonschema::validator_for(&schema)
+            .unwrap()
+            .is_valid(&cli_analysis));
+        c.rejected(
+            "analyze_runs",
+            json!({"runs":[{"run_id":id}],"options":{"include_cost":true}}),
+        );
         rates.push(summary["requests_per_second"].as_f64().unwrap());
         let telemetry = c.ok("query_telemetry", json!({"run_id":id}));
         assert!(telemetry["aggregates"]

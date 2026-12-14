@@ -227,6 +227,9 @@ impl Server {
                 cmd.arg("--input").arg(&work.dataset);
             }
         }
+        if let Some(path) = &work.sut {
+            cmd.arg("--sut").arg(path);
+        }
         if let Some(path) = &work.telemetry {
             cmd.arg("--telemetry")
                 .arg(path)
@@ -334,6 +337,51 @@ impl Server {
             .ok_or_else(|| invalid("summary unavailable"))
     }
 
+    fn analytics(&self, args: &Value) -> Result<Value> {
+        use metrum_ai_bench::analytics_report::{datasets, report, Options};
+        let options: Options =
+            serde_json::from_value(args.get("options").cloned().unwrap_or_else(|| json!({})))
+                .map_err(|_| invalid("invalid analytics options"))?;
+        let mut inputs = Vec::new();
+        for run in args["runs"].as_array().unwrap() {
+            if let Some(name) = run["archive"].as_str() {
+                let path = self
+                    .config
+                    .analytics_archives
+                    .get(name)
+                    .ok_or_else(|| invalid("unknown analytics archive"))?;
+                inputs.extend(
+                    metrum_ai_bench::analytics_report::archived_inputs(path)
+                        .map_err(|_| invalid("invalid analytics archive data"))?,
+                );
+                continue;
+            }
+            let dir = self.dir(run["run_id"].as_str().unwrap())?;
+            let first = inputs.len();
+            inputs.extend(
+                datasets(
+                    rows(&dir, FILES[0])?,
+                    rows(&dir, FILES[1])?,
+                    run["group"].as_str(),
+                )
+                .map_err(|_| invalid("completed run data required"))?,
+            );
+            let context =
+                serde_json::from_value(run.get("context").cloned().unwrap_or_else(|| json!({})))
+                    .map_err(|_| invalid("invalid workload context"))?;
+            for dataset in &mut inputs[first..] {
+                dataset.context = context;
+            }
+        }
+        let report = report(inputs,&options).map_err(|_| invalid("analytics requires compatible workload context, valid metric options and an explicit price for cost"))?;
+        if serde_json::to_vec(&report).map_err(|_| io_error())?.len() as u64
+            > self.config.caps.output_bytes
+        {
+            return Err(invalid("analytics report exceeds server output cap"));
+        }
+        Ok(report)
+    }
+
     fn telemetry(&self, id: &str) -> Result<Value> {
         let mut values: BTreeMap<(String, String, String), Vec<f64>> = BTreeMap::new();
         for row in rows(&self.dir(id)?, FILES[1])? {
@@ -438,6 +486,12 @@ fn tools() -> Vec<Tool> {
             &["run_id"],
         ),
         make(
+            "analyze_runs",
+            "Compute contextual distributions, frontier, SLO goodput, costs, energy and repeat-aware comparisons from completed runs.",
+            json!({"runs":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":[{"type":"object","properties":{"run_id":string,"group":{"type":"string","minLength":1},"context":{"type":"object","properties":{"reasoning_enabled":{"type":"boolean"},"cache_hit_share":{"type":"number","minimum":0,"maximum":1}},"additionalProperties":false}},"required":["run_id"],"additionalProperties":false},{"type":"object","properties":{"archive":string},"required":["archive"],"additionalProperties":false}]}},"options":{"type":"object","properties":{"point":{"type":"object"},"comparison":{"type":"object"},"pricing":{"type":"object"},"include_cost":{"type":"boolean"}},"additionalProperties":false}}),
+            &["runs"],
+        ),
+        make(
             "compare_runs",
             "Build the CLI cross-run report in the supplied order.",
             json!({"run_ids":{"type":"array","items":string,"minItems":2,"maxItems":64,"uniqueItems":true}}),
@@ -495,7 +549,7 @@ impl ServerHandler for Handler {
         let mut result = match request.name.as_ref() {
             "list_capabilities" => {
                 json!({"workloads":self.0.config.workloads.iter().map(|(name,w)| json!({"name":name,"modality":w.modality,"model":w.model})).collect::<Vec<_>>(),
-                "scenarios":["constant-rate"],"caps":self.0.config.caps,"schema_versions":[SCHEMA_VERSION_REQUEST,SCHEMA_VERSION_SUMMARY,metrum_ai_bench::telemetry::TELEMETRY_SCHEMA_VERSION,"metrum-ai-bench-cli.cross-run.v1"]})
+                "analytics_archives":self.0.config.analytics_archives.keys().collect::<Vec<_>>(),"scenarios":["constant-rate"],"caps":self.0.config.caps,"schema_versions":[SCHEMA_VERSION_REQUEST,SCHEMA_VERSION_SUMMARY,metrum_ai_bench::telemetry::TELEMETRY_SCHEMA_VERSION,"metrum-ai-bench-cli.cross-run.v1",metrum_ai_bench::analytics_report::VERSION]})
             }
             "plan_run" => self
                 .0
@@ -514,6 +568,7 @@ impl ServerHandler for Handler {
                 }
                 json!({"run_id":id,"state":run.state})
             }
+            "analyze_runs" => self.0.analytics(&args)?,
             "get_summary" => self.0.summary(id)?,
             "query_telemetry" => self.0.telemetry(id)?,
             "compare_runs" => {

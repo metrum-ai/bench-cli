@@ -1,0 +1,127 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.metrum.ai/metrum-ai-bench-cli/latest/schemas/metrum-ai-bench-cli.analytics.v1.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "metrum-ai-bench-cli.analytics.v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "points": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "object"
+          },
+          "latency": {
+            "type": "object"
+          },
+          "output_speed": {
+            "type": "object"
+          },
+          "goodput": {
+            "type": "object"
+          },
+          "normalization": {
+            "type": "object"
+          },
+          "definitions": {
+            "type": "object"
+          },
+          "cost": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "energy": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "power_trace": {
+            "type": "array"
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "load": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "context",
+          "latency",
+          "output_speed",
+          "goodput",
+          "normalization",
+          "definitions",
+          "cost",
+          "energy",
+          "power_trace",
+          "group",
+          "load",
+          "run_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "overview": {
+      "type": "object",
+      "properties": {
+        "frontier": {
+          "type": "array"
+        },
+        "goodput": {
+          "type": "array"
+        },
+        "load_latency": {
+          "type": "array"
+        },
+        "leaderboard": {
+          "type": "array"
+        },
+        "comparisons": {
+          "type": "array"
+        },
+        "baseline": {
+          "type": "string"
+        },
+        "definitions": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "frontier",
+        "goodput",
+        "load_latency",
+        "leaderboard",
+        "comparisons",
+        "baseline",
+        "definitions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "points",
+    "overview"
+  ],
+  "additionalProperties": false
+}

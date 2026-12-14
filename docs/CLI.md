@@ -23,6 +23,7 @@ Commands:
   preflight         Probe an OpenAI-compatible serving endpoint before a long run
   sut               Write or probe a system-under-test declaration
   endpoints-export  Convert a completed bench run data log into an Endpoints-shaped, explicitly non-certifying artifact bundle (#306)
+  analytics         Analyze completed modality runs or strategic sweeps
   compare           Compare two or more strategic sweep summaries or request CSVs
   help              Print this message or the help of the given subcommand(s)
 

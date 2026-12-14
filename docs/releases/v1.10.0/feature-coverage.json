@@ -79,6 +79,11 @@
           "runtime": "Go dummy-model-server and the Rust CLI via MCP stdio",
           "image": null,
           "criteria": "Exercise discovery, plan, start, progress, summary, captured metrics, comparison, cancellation and rejection of invalid plans, credentials and above-cap requests."
+        },
+        "BC-MATH-019": {
+          "runtime": "CPU dummy model server and fixed arithmetic fixtures",
+          "image": null,
+          "criteria": "Verify shared benchmark analytics, explicit price rejection, CLI/MCP equality and an independent Parquet read."
         }
       }
     }

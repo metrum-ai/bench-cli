@@ -67,6 +67,7 @@ pub(super) struct Workload {
     pub endpoints_file: PathBuf,
     pub dataset: PathBuf,
     pub telemetry: Option<PathBuf>,
+    pub sut: Option<PathBuf>,
     pub max_tokens: Option<u32>,
     #[serde(default)]
     pub output_format: OutputFormat,
@@ -84,6 +85,8 @@ pub(super) struct Workload {
 #[serde(deny_unknown_fields)]
 pub(super) struct Config {
     pub workloads: BTreeMap<String, Workload>,
+    #[serde(default)]
+    pub analytics_archives: BTreeMap<String, PathBuf>,
     pub caps: Limits,
     #[serde(skip)]
     secrets: Vec<String>,
@@ -106,6 +109,13 @@ impl Config {
             .parent()
             .context("missing config directory")?
             .to_owned();
+        for path in config.analytics_archives.values_mut() {
+            *path = base.join(&*path).canonicalize()?;
+            ensure!(
+                path.is_file(),
+                "analytics archive manifest must be a local file"
+            );
+        }
         for (name, work) in &mut config.workloads {
             ensure!(
                 name.chars()
@@ -114,6 +124,10 @@ impl Config {
                 "invalid workload name"
             );
             ensure!(!work.model.is_empty(), "missing model");
+            if let Some(path) = &mut work.sut {
+                *path = base.join(&*path).canonicalize()?;
+                metrum_ai_bench::sut::load_sut(path).context("invalid workload SUT")?;
+            }
             work.dataset = base.join(&work.dataset).canonicalize()?;
             ensure!(work.dataset.is_file(), "dataset must be a local file");
             work.endpoints_file = base.join(&work.endpoints_file).canonicalize()?;

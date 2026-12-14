@@ -18,3 +18,5 @@ Use the bench-cli tools for latency, throughput, error-rate and captured telemet
 7. Use `query_telemetry` for captured measurements. For live hardware context, use the separately configured all-smi MCP server and skill. Match device identity, source names and measurement windows when interpreting both sources.
 
 Read resources for the complete recorded rows. Save required outputs before disconnecting. Supply credentials only through operator-managed endpoint configurations.
+
+For benchmark comparisons, call `analyze_runs` with the completed run IDs. Use a shared group label for independent repeats of the same configuration. Discover operator-published strategic sweeps through `list_capabilities.analytics_archives` and pass their archive names. Read each point's workload context and definitions before interpreting rates. Report both throughput and interactivity, and include the repeat bounds with each directional comparison. Supply an explicit price to request cost results.

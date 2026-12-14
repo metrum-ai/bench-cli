@@ -619,6 +619,7 @@ Select the Draft 2020-12 schema matching the emitted version. For telemetry, the
 
 | Schema | Top-level fields |
 | --- | --- |
+| [metrum-ai-bench-cli.analytics.v1](../external-docs/static/schemas/metrum-ai-bench-cli.analytics.v1.schema.json) | overview, points, run_id, schema_version |
 | [metrum-ai-bench-cli.compare.v1](../external-docs/static/schemas/metrum-ai-bench-cli.compare.v1.schema.json) | baseline, runs, schema_version, stages |
 | [metrum-ai-bench-cli.cross-run.v1](../external-docs/static/schemas/metrum-ai-bench-cli.cross-run.v1.schema.json) | completion_tokens_per_second, completion_tokens_per_second_ci95, requests_per_second, requests_per_second_ci95, runs, schema_version |
 | [metrum-ai-bench-cli.request.v2](../external-docs/static/schemas/metrum-ai-bench-cli.request.v2.schema.json) | completed_at, completion_tokens, endpoint, error, first_reasoning_s, itl_s, latency_s, modality_metrics, partial, phase, prompt_tokens, queue_delay_s, scheduled_offset_s, schema_version, seq, started_at, tokenized_completion_tokens, tokenized_prompt_tokens, total_tokens, ttft_s, usage_missing |
@@ -780,3 +781,28 @@ Schema version `metrum-ai-bench-cli.telemetry.v3`. [Column manifest](../external
 | json | `labels`? |
 | double | `raw`?, `scrape_ms`, `value` |
 | int64 | `t_ns` |
+
+## Standard analytics report
+
+An analytics manifest selects completed runs and their telemetry, or a strategic v3 report with its original request CSV. Paths are relative to the manifest. Run the CLI on the manifest, or request the same options using the MCP analyze_runs tool.
+
+```json
+{
+  "runs": [
+    {"strategic_report":"sweep.json","requests_csv":"requests.csv","telemetry":"sweep.ndjson","group":"baseline"},
+    {"data_log":"candidate.jsonl","telemetry":"candidate.ndjson","group":"candidate"}
+  ],
+  "options": {
+    "point":{"percentile":99,"ttft_s":1.0,"tpot_s":0.05,"output_tokens":500,"reasoning_enabled":false,"cache_hit_share":0.0},
+    "comparison":{"baseline":"baseline","leaderboard_metric":"/latency/ttft_s/p99","ascending":true}
+  }
+}
+```
+
+```sh
+metrum-ai-bench-cli analytics --manifest analysis.json --output-format parquet --output-dir lake > report.json
+```
+
+The report contains a measurement for each run/load pair in `points`. The `context` object describes the workload and SUT. Individual clock distributions include type-7 percentiles, a maximum and an empirical CDF. Output-speed metrics use measured request tokens and include a synthetic duration at the chosen length. A null value identifies unavailable evidence. The `overview` object contains chart rows, the observed Pareto frontier, SLO goodput, ranked observations and repeat comparisons. The point and overview objects carry metric definitions. See [metric definitions and options](MCP.md).
+
+The Parquet table contains one report per file. The non-null UTF8 columns are `run_id` and `schema_version`. The non-null JSON columns are `points` and `overview`, with the same nested values as the CLI. The report ID is the SHA-256 of the serialized report before the ID is added. Each point also carries its source run ID. A strategic report without a telemetry run stamp uses a digest of the report as its source ID. The table is published under `analytics/modality=analytics/run_id=<report ID>/part-0.parquet`.
