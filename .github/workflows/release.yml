@@ -32,6 +32,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
       prerelease: ${{ steps.release-kind.outputs.prerelease }}
     steps:
       - name: Classify release tag
@@ -52,12 +53,16 @@ jobs:
           # Verify the tagged tree, also on workflow_dispatch.
           ref: ${{ env.RELEASE_TAG }}
       - name: Tag must be on main
+        id: source
         shell: bash
         run: |
           set -euo pipefail
           git fetch origin main
           git fetch origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
           tag_commit="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          test "$(git rev-parse HEAD)" = "$tag_commit"
+          echo "sha=$tag_commit" >> "$GITHUB_OUTPUT"
+          echo "BENCH_BUILD_GIT_SHA=$tag_commit" >> "$GITHUB_ENV"
           git merge-base --is-ancestor "${tag_commit}" origin/main \
             || { echo "::error::${RELEASE_TAG} (${tag_commit}) is not on main"; exit 1; }
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
@@ -157,6 +162,13 @@ jobs:
           path: dummy-bin
       - name: Add Rust target
         run: rustup target add "${{ matrix.rust_target }}"
+      - name: Bind build to verified tag commit
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.source_sha }}
+        run: |
+          set -eu
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$VERIFIED_SHA"
+          echo "BENCH_BUILD_GIT_SHA=$VERIFIED_SHA" >> "$GITHUB_ENV"
       - name: cargo zigbuild
         run: >-
           cargo zigbuild --locked --release --features otlp
@@ -247,7 +259,7 @@ jobs:
             metrum-ai-bench-cli-${{ matrix.target }}.cdx.json
 
   smoke-linux:
-    needs: artifacts
+    needs: [verify, artifacts]
     strategy:
       fail-fast: false
       matrix:
@@ -262,6 +274,8 @@ jobs:
         with:
           name: release-${{ matrix.target }}
       - name: Unpack and smoke
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.source_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -288,13 +302,13 @@ jobs:
           test -f "${root}/test-data/negative/header-only-invalid.mp3"
           test ! -e "${root}/test-data/dummy.mp3"
           "${root}/bin/metrum-ai-bench-cli" --help | grep -qi benchmark
-          "${root}/bin/metrum-ai-bench-cli" selftest
+          "${root}/bin/metrum-ai-bench-cli" selftest | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
           "${root}/bin/metrum-ai-bench-cli-mock-server" --help | grep -qi mock
           dummy_help="$("${root}/bin/dummy-model-server" -h 2>&1 || true)"
           printf '%s\n' "${dummy_help}" | grep -qi 'Listen port'
 
   smoke-macos:
-    needs: artifacts
+    needs: [verify, artifacts]
     strategy:
       fail-fast: false
       matrix:
@@ -309,6 +323,8 @@ jobs:
         with:
           name: release-${{ matrix.target }}
       - name: Unpack and smoke
+        env:
+          VERIFIED_SHA: ${{ needs.verify.outputs.source_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -331,7 +347,7 @@ jobs:
           test -f "${root}/test-data/negative/header-only-invalid.mp3"
           test ! -e "${root}/test-data/dummy.mp3"
           "${root}/bin/metrum-ai-bench-cli" --help | grep -qi benchmark
-          "${root}/bin/metrum-ai-bench-cli" selftest
+          "${root}/bin/metrum-ai-bench-cli" selftest | jq -e --arg sha "$VERIFIED_SHA" '.git_sha == $sha'
           "${root}/bin/metrum-ai-bench-cli-mock-server" --help | grep -qi mock
           dummy_help="$("${root}/bin/dummy-model-server" -h 2>&1 || true)"
           printf '%s\n' "${dummy_help}" | grep -qi 'Listen port'

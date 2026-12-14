@@ -6,6 +6,8 @@
 
 ## [1.10.0]
 
+- Embed the verified source commit in packaged binaries. JSON environment metadata and Parquet provenance report the same Git SHA.
+
 - Export benchmark results as partitioned Parquet with `--output-format parquet`. The published column manifests describe file types, units and nullability for each dataset.
 - Add a stdio MCP server and agent skill for planning, starting, monitoring, cancelling and comparing bounded benchmark runs.
 - Analyze completed runs and strategic sweeps with the CLI or MCP, export identical Parquet reports, and compare throughput, interactivity, SLO goodput, cost, and measured GPU energy with workload context and repeat bounds.
