@@ -101,6 +101,7 @@ tower-layer = "0.3.3"
 tower-service = "0.3.3"
 pin-project-lite = "0.2"
 regex = { version = "1.13.1", features = ["std"] }
+rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
 bytes = "1.12.1"
 
 [build-dependencies]
@@ -109,6 +110,9 @@ serde_json = "1.0.151"
 [dev-dependencies]
 tokio = { version = "1.53.1", features = ["test-util"] }
 criterion = { version = "0.8.2", features = ["html_reports"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.6", features = ["process"] }
 
 [[bench]]
 name = "telemetry_parser"

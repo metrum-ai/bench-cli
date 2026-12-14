@@ -73,6 +73,15 @@ impl StopFlag {
 /// an internal stop (for example a `--require-telemetry` abort) still drains
 /// so `summary.v3` and the NDJSON summary row are written (#227).
 pub fn install_stop_handlers(flag: StopFlag) {
+    if std::env::var_os("METRUM_BENCH_MCP_RUN_ID").is_some() {
+        // The parent owns the write end. EOF requests a drain, even if the
+        // client cancelled while this worker was still starting.
+        let managed = flag.clone();
+        std::thread::spawn(move || {
+            let _ = std::io::Read::read(&mut std::io::stdin(), &mut [0]);
+            managed.stop();
+        });
+    }
     let flag_ctrl = flag.clone();
     tokio::spawn(async move {
         loop {
@@ -107,6 +116,37 @@ pub fn install_stop_handlers(flag: StopFlag) {
             }
         });
     }
+}
+
+/// Apply the server-assigned per-file budget before an MCP worker opens its logs.
+pub fn apply_mcp_file_limit() -> anyhow::Result<()> {
+    #[cfg(unix)]
+    if let Some(value) = std::env::var_os("METRUM_BENCH_MCP_FILE_BYTES") {
+        use rustix::process::{setrlimit, Resource, Rlimit};
+        let limit = value
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("invalid file limit"))?
+            .parse()?;
+        setrlimit(
+            Resource::Fsize,
+            Rlimit {
+                current: Some(limit),
+                maximum: Some(limit),
+            },
+        )?;
+    }
+    Ok(())
+}
+
+/// Refuse changed operator inputs before an MCP child parses them or sends traffic.
+pub fn verify_mcp_input(contents: &str, digest_env: &str) -> anyhow::Result<()> {
+    if let Ok(expected) = std::env::var(digest_env) {
+        anyhow::ensure!(
+            crate::imagegen::hex_sha256(contents.as_bytes()) == expected,
+            "operator inputs changed; restart the MCP server"
+        );
+    }
+    Ok(())
 }
 
 /// Barrier between the warmup and measure phases (#226).

@@ -41,6 +41,8 @@ pub fn build_http_client(opts: HttpClientOptions<'_>) -> anyhow::Result<Client> 
         .dns_resolver(Arc::new(TimedResolver))
         .connector_layer(ConnectTimingLayer);
 
+    builder = apply_redirect_policy(builder);
+
     if let Some(timeout) = opts.request_timeout {
         builder = builder.timeout(timeout);
     }
@@ -61,4 +63,13 @@ pub fn build_http_client(opts: HttpClientOptions<'_>) -> anyhow::Result<Client> 
     builder
         .build()
         .map_err(|e| anyhow::anyhow!("failed to build HTTP client: {e}"))
+}
+
+/// An MCP-managed run may only reach the configured endpoint, including on redirects.
+pub(crate) fn apply_redirect_policy(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    if std::env::var_os("METRUM_BENCH_MCP_RUN_ID").is_some() {
+        builder.redirect(reqwest::redirect::Policy::none())
+    } else {
+        builder
+    }
 }

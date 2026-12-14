@@ -13,6 +13,7 @@ authoritative if this file drifts.
 Usage: metrum-ai-bench-cli <COMMAND>
 
 Commands:
+  mcp               Serve benchmark tools and read-only run resources over MCP stdio
   llm               Text chat/completions benchmark
   vlm               Vision-language chat benchmark
   asr               Audio transcription benchmark

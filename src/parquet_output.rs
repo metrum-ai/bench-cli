@@ -18,7 +18,9 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, Default, clap::ValueEnum, Deserialize, PartialEq, Eq)]
+#[derive(
+    Clone, Copy, Debug, Default, clap::ValueEnum, Deserialize, serde::Serialize, PartialEq, Eq,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     #[default]

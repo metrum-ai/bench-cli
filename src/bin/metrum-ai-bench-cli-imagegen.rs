@@ -5,7 +5,7 @@
 use chrono::{DateTime, Utc};
 use clap::Parser;
 use reqwest::Client;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::error::Error;
@@ -335,19 +335,6 @@ struct Endpoint {
     weight: u32,
 }
 
-#[derive(Debug, Deserialize)]
-struct EndpointFile {
-    endpoints: Vec<EndpointRecord>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EndpointRecord {
-    name: Option<String>,
-    url: String,
-    api_key: Option<String>,
-    weight: Option<u32>,
-}
-
 #[derive(Clone, Debug)]
 struct PromptRow {
     id: String,
@@ -423,6 +410,7 @@ fn print_version_only() {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    metrum_ai_bench::runner::apply_mcp_file_limit()?;
     // Standalone --version-only must not demand run arguments (#307):
     // the run-required arguments are non-optional fields, so clap cannot
     // waive them; check before parsing.
@@ -1135,27 +1123,8 @@ fn resolve_endpoints(args: &Args) -> Result<Vec<Endpoint>, Box<dyn Error + Send 
     }
     if let Some(path) = &args.endpoints_file {
         let raw = fs::read_to_string(path)?;
-        let records = if raw.trim_start().starts_with('{') {
-            serde_json::from_str::<EndpointFile>(&raw)?.endpoints
-        } else if raw.trim_start().starts_with('[') {
-            serde_json::from_str::<Vec<EndpointRecord>>(&raw)?
-        } else {
-            raw.lines()
-                .filter(|line| !line.trim().is_empty())
-                .map(serde_json::from_str::<EndpointRecord>)
-                .collect::<Result<Vec<_>, _>>()?
-        };
-        if records.is_empty() {
-            return Err(anyhow::anyhow!("endpoints file contains no endpoints").into());
-        }
-        for rec in &records {
-            if let Err(err) = metrum_ai_bench::endpoints::validate_endpoint_url(&rec.url) {
-                return Err(metrum_ai_bench::endpoints::UrlValidationError(format!(
-                    "{err} (endpoints file '{path}')"
-                ))
-                .into());
-            }
-        }
+        metrum_ai_bench::runner::verify_mcp_input(&raw, "METRUM_BENCH_MCP_ENDPOINTS_HASH")?;
+        let records = metrum_ai_bench::endpoints::parse_imagegen_endpoints(&raw, path)?;
         return Ok(records
             .into_iter()
             .enumerate()

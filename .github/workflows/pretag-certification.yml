@@ -207,7 +207,7 @@ jobs:
           test -x "$root/bin/metrum-ai-bench-cli"
           test -x "$root/bin/metrum-ai-bench-cli-mock-server"
           cp LICENSE NOTICE THIRD_PARTY_LICENSES README.md TRADEMARKS.md "$root/"
-          git -c safe.directory="$GITHUB_WORKSPACE" archive HEAD docs | tar -x -C "$root"
+          git -c safe.directory="$GITHUB_WORKSPACE" archive HEAD docs skills | tar -x -C "$root"
           cp -a examples "$root/"
           cp -a test-data "$root/"
           tar -czf "$root.tar.gz" "$root"

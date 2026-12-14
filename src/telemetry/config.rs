@@ -111,7 +111,13 @@ impl TelemetryConfig {
     pub fn load(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("read telemetry config {}", path.display()))?;
-        let cfg: Self = serde_saphyr::from_str(&text)
+        crate::runner::verify_mcp_input(&text, "METRUM_BENCH_MCP_TELEMETRY_HASH")?;
+        Self::parse(&text, path)
+    }
+
+    /// Validate in-memory operator settings before computing their plan identity.
+    pub fn parse(text: &str, path: &Path) -> Result<Self> {
+        let cfg: Self = serde_saphyr::from_str(text)
             .with_context(|| format!("parse telemetry YAML {}", path.display()))?;
         cfg.validate()?;
         Ok(cfg)

@@ -48,6 +48,7 @@ pub fn build_telemetry_client(insecure_tls: bool, accept_gzip: bool) -> Result<r
         .pool_max_idle_per_host(8)
         .tcp_keepalive(Duration::from_secs(30))
         .timeout(Duration::from_secs(30));
+    builder = crate::http_client::apply_redirect_policy(builder);
     if accept_gzip {
         builder = builder.gzip(true);
     }
