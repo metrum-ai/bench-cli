@@ -36,15 +36,15 @@ cargo xtask assert-headline imagegen imagegen.jsonl --artifact-dir imagegen-arti
 The data-driven `cargo xtask serve imagegen` command runs:
 
 ```bash
-docker run --gpus device=0 --ipc=host -p 8000:8000 vllm/vllm-omni:v0.30.0 \
+docker run --gpus device=0 --ipc=host -p 8000:8000 vllm/vllm-omni:v0.34.0@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791 \
   vllm serve Tongyi-MAI/Z-Image-Turbo --omni --port 8000
 ```
 
-- **Image tag:** `vllm/vllm-omni:v0.30.0` is the version we pin. The image has no default entrypoint, so the command must include `vllm serve ... --omni`.
+- **Image tag:** `vllm/vllm-omni:v0.34.0@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791` is the version we pin. The image has no default entrypoint, so the command must include `vllm serve ... --omni`.
 - **Upstream references:**
   - API fields and response shape: [vLLM-Omni image generation API](https://docs.vllm.ai/projects/vllm-omni/en/latest/serving/image_generation_api/)
-  - Installation and Docker: [vLLM-Omni docs](https://docs.vllm.ai/projects/vllm-omni/en/latest/) and the CUDA install page at the pinned tag ([`docs/getting_started/installation/gpu/cuda.inc.md` @ v0.30.0](https://github.com/vllm-project/vllm-omni/blob/v0.30.0/docs/getting_started/installation/gpu/cuda.inc.md))
-  - Release: [vllm-omni v0.30.0](https://github.com/vllm-project/vllm-omni/releases/tag/v0.30.0)
+  - Installation and Docker: [vLLM-Omni docs](https://docs.vllm.ai/projects/vllm-omni/en/latest/) and the CUDA install page at the pinned tag ([`docs/getting_started/installation/gpu/cuda.inc.md` @ v0.34.0](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/docs/getting_started/installation/gpu/cuda.inc.md))
+  - Release: [vllm-omni v0.34.0](https://github.com/vllm-project/vllm-omni/releases/tag/v0.34.0)
   - Model: [`Tongyi-MAI/Z-Image-Turbo`](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo). The model card recommends 9 inference steps, guidance 0.0, and 1024x1024.
 - **No vendor recipe for 80 GB data-center GPUs.** The vLLM-Omni Z-Image recipe covers offline inference on Intel XPU only. Treat the launcher flags as our choice, and say so in the SUT notes.
 

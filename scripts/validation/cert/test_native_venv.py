@@ -15,13 +15,16 @@ import native_venv as runtime
 
 class ReleasedLockTests(unittest.TestCase):
     def test_flashinfer_jit_toolchain_matches_cuda_runtime_headers(self):
-        lock = runtime.LOCKS / 'vllm-0.30.0-cp312-linux-x86_64.txt'
-        pins = runtime.locked_packages(lock)
-        release = pins['nvidia-cuda-runtime'].split('.')[:2]
-        for component in ('nvidia-cuda-nvcc', 'nvidia-cuda-crt', 'nvidia-cuda-cccl', 'nvidia-nvvm',
-                          'nvidia-nvjitlink'):
-            with self.subTest(component=component):
-                self.assertEqual(pins[component].split('.')[:2], release)
+        for version in ('0.30.0', '0.35.0'):
+            lock = runtime.LOCKS / f'vllm-{version}-cp312-linux-x86_64.txt'
+            pins = runtime.locked_packages(lock)
+            self.assertEqual(pins['vllm'], version)
+            release = pins['nvidia-cuda-runtime'].split('.')[:2]
+            for component in ('nvidia-cuda-nvcc', 'nvidia-cuda-crt', 'nvidia-cuda-cccl', 'nvidia-nvvm',
+                              'nvidia-nvjitlink'):
+                with self.subTest(version=version, component=component):
+                    self.assertEqual(pins[component].split('.')[:2], release)
+        pins = runtime.locked_packages(runtime.LOCKS / 'vllm-0.30.0-cp312-linux-x86_64.txt')
         # CUTLASS requires this standalone disassembler at >=13.3. Review any pin change.
         self.assertEqual(pins['nvidia-cuda-nvdisasm'], '13.5.76')
 

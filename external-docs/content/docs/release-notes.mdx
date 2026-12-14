@@ -602,3 +602,7 @@ OSS-readiness documentation.
 ## Planned v1.10 certification coverage
 
 Live LLM checks use Qwen3.8-27B on 80–96 GB GPUs. Reasoning and GPU checks use the official FP8 checkpoint. The two-server check requires 96 GB of GPU memory. Performance comparisons use the previous release's configuration for both binaries. The release certification catalog identifies the pinned checkpoint revision for each case.
+
+## Certification serving runtime
+
+Functional text, vision and speech cases use the pinned official vLLM 0.35.0 image or the reviewed native wheel lock. Image generation uses the official vLLM-Omni 0.34.0 multi-architecture image. Performance comparisons retain the previous server configuration.

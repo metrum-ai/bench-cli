@@ -4,46 +4,46 @@
 # entry or engine defaults, and record current source URLs in the SUT.
 
 llm:
-  image: vllm/vllm-openai:v0.30.0
+  image: vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
   model: Qwen/Qwen3.8-27B
   args: [--reasoning-parser, qwen3, --max-model-len, "32768", --max-num-seqs, "128"]
   env: []
   entrypoint: []
   sources:
-    - https://github.com/vllm-project/vllm/releases/tag/v0.30.0
+    - https://github.com/vllm-project/vllm/releases/tag/v0.35.0
     - https://docs.vllm.ai/en/latest/features/reasoning_outputs.html
     - https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
   notes: "Qwen3.8-27B BF16 for the 80–96 GB LLM certification lane. The lane manifest supplies the frozen model revision."
 vlm:
-  image: vllm/vllm-openai:v0.30.0
+  image: vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
   model: Qwen/Qwen3-VL-8B-Instruct
   args: [--max-model-len, "128000", --limit-mm-per-prompt.video, "0", --async-scheduling, --mm-processor-cache-gb, "0"]
   env: [OMP_NUM_THREADS=1]
   entrypoint: []
   sources:
-    - https://github.com/vllm-project/vllm/releases/tag/v0.30.0
+    - https://github.com/vllm-project/vllm/releases/tag/v0.35.0
     - https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3-VL.html
     - https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-  notes: "vLLM 0.30.0 Qwen3-VL-8B-Instruct; recorded CI smoke defaults."
+  notes: "vLLM 0.35.0 Qwen3-VL-8B-Instruct; recorded CI smoke defaults."
 asr:
-  image: vllm/vllm-openai:v0.30.0
+  image: vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
   model: openai/whisper-large-v3-turbo
   args: [--max-model-len, "448"]
   env: []
   entrypoint: []
   sources:
-    - https://github.com/vllm-project/vllm/releases/tag/v0.30.0
+    - https://github.com/vllm-project/vllm/releases/tag/v0.35.0
     - https://docs.vllm.ai/en/latest/serving/online_serving/speech_to_text/
     - https://huggingface.co/openai/whisper-large-v3-turbo
-  notes: "vLLM 0.30.0 Whisper speech-to-text; max model length 448 follows decoder positions."
+  notes: "vLLM 0.35.0 Whisper speech-to-text; max model length 448 follows decoder positions."
 imagegen:
-  image: vllm/vllm-omni:v0.30.0
+  image: vllm/vllm-omni:v0.34.0@sha256:9ebe23bf849e2cc2c0d474db6fbb964ca81ba0cee912b8c21b4bd38b5d1c0791
   model: Tongyi-MAI/Z-Image-Turbo
   args: [--omni, --port, "8000"]
   env: []
   entrypoint: [vllm, serve]
   sources:
-    - https://github.com/vllm-project/vllm-omni/blob/v0.30.0/docs/getting_started/installation/gpu/cuda.inc.md
+    - https://github.com/vllm-project/vllm-omni/releases/tag/v0.34.0
     - https://docs.vllm.ai/projects/vllm-omni/en/latest/serving/image_generation_api/
     - https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-  notes: "vLLM-Omni 0.30.0 Z-Image-Turbo recorded CI smoke defaults."
+  notes: "vLLM-Omni 0.34.0 Z-Image-Turbo certification defaults."

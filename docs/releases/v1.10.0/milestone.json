@@ -51,6 +51,15 @@
       "labels": [
         "enhancement"
       ]
+    },
+    {
+      "number": 581,
+      "title": "cert: refresh vLLM pins 0.30.0 → 0.35.0 (native lock, Docker and vllm-omni digests)",
+      "state": "open",
+      "labels": [
+        "dependencies",
+        "ci"
+      ]
     }
   ]
 }

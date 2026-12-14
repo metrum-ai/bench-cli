@@ -27,11 +27,11 @@ Run the bench against any server that implements OpenAI-compatible
 | Stack | Status for this CLI (checked 2026-10-02) | Launcher |
 |---|---|---|
 | **vLLM-Omni** | Intended ASR stack. **Blocked in v0.30.0**: with `--omni` the engine reports only the `generate` and `speech` tasks, so the server never mounts `/v1/audio/transcriptions` ([vllm-omni#5722](https://github.com/vllm-project/vllm-omni/issues/5722), open). Use it only to re-validate once that issue is closed. | `cargo xtask serve asr start` with a researched entrypoint/image/args override and SUT notes/sources when that path is revalidated. |
-| **Regular vLLM speech-to-text** | Works today and is the checked-in CI default. vLLM documents Whisper on this endpoint ([speech-to-text](https://docs.vllm.ai/en/latest/serving/online_serving/speech_to_text/)). The 2026-10-02 widen ASR cells ran on it. | `cargo xtask serve asr start` (`vllm/vllm-openai:v0.30.0`) |
+| **Regular vLLM speech-to-text** | Works today and is the checked-in CI default. vLLM documents Whisper on this endpoint ([speech-to-text](https://docs.vllm.ai/en/latest/serving/online_serving/speech_to_text/)). The 2026-10-02 widen ASR cells ran on it. | `cargo xtask serve asr start` (vLLM 0.35.0, image digest in the serving pins) |
 | Other OpenAI-compatible servers | Possible; not run by us. | none |
 
 ```bash
-cargo xtask serve asr start          # CI smoke defaults: vllm/vllm-openai:v0.30.0, whisper-large-v3-turbo, --max-model-len 448
+cargo xtask serve asr start          # CI smoke defaults: vLLM 0.35.0, whisper-large-v3-turbo, --max-model-len 448
 metrum-ai-bench-cli-asr --url http://127.0.0.1:8000/v1/audio/transcriptions --api-key dummy \
   --model openai/whisper-large-v3-turbo --scenario asr-smoke \
   --input test-data/asr/input.jsonl --ground-truth test-data/asr/truth.jsonl \
