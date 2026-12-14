@@ -4,22 +4,17 @@
 
 ## Unreleased
 
-- Refresh the vLLM serving pins for functional certification to 0.35.0 and pin the official multi-architecture vLLM-Omni 0.34.0 image for image generation. Add a binary-only native lock and an offline serving-flag compatibility check.
-- Analyze completed runs and strategic sweeps with the CLI or MCP, export identical Parquet reports, and compare throughput, interactivity, SLO goodput, cost, and measured GPU energy with workload context and repeat bounds.
-
-- Pin Qwen3.8-27B for live LLM certification and its official FP8 checkpoint for reasoning, hardware and GPU checks. Release-over-release performance gates retain their existing serving configurations.
-
-- Publish versioned JSON Schemas for output rows and strategic CSV columns on the docs site and as release assets.
-- Add a stdio MCP server and agent skill for planning, starting, monitoring, cancelling and comparing bounded benchmark runs.
+## [1.10.0]
 
 - Export benchmark results as partitioned Parquet with `--output-format parquet`. The published column manifests describe file types, units and nullability for each dataset.
-
+- Add a stdio MCP server and agent skill for planning, starting, monitoring, cancelling and comparing bounded benchmark runs.
+- Analyze completed runs and strategic sweeps with the CLI or MCP, export identical Parquet reports, and compare throughput, interactivity, SLO goodput, cost, and measured GPU energy with workload context and repeat bounds.
+- Publish versioned JSON Schemas for output rows and strategic CSV columns on the docs site and as release assets.
+- Refresh the vLLM serving pins for functional certification to 0.35.0 and pin the official multi-architecture vLLM-Omni 0.34.0 image for image generation. Add a binary-only native lock and an offline serving-flag compatibility check.
+- Pin Qwen3.8-27B for live LLM certification and its official FP8 checkpoint for reasoning, hardware and GPU checks. Release-over-release performance gates retain their existing serving configurations.
 - Retire downstream wrapper certification (BC-INTEG-001). Schema migration certification covers the versioned CLI output, golden fields and in-repo consumer fixture.
-
 - Certification now includes `scripts/validation/perf/runner.sh` in the frozen inputs for every lane. Docker freeze hashes will change the next time a manifest is generated.
-
 - Add native certification serving with managed CPython, a fresh virtual environment, and a committed hash lock for engine wheels and dependencies. Each server generation verifies the interpreter tree and installed wheel files, uses a private JIT cache and locked CUDA compiler, and records its engine identity, process ownership and cleanup method. Native serving is available through the certification lanes and `cargo xtask serve` on Linux x86_64 with glibc 2.36 or newer and working libc pidfd operations. Startup checks these capabilities before installing the environment. Docker mode remains available on Ubuntu 22.04.
-
 - Live certification lanes now generate a SUT on the serving host and validate it with both frozen releases before measurement.
 - Account for every milestone issue before candidate freeze. Closed issues need selected pre-tag coverage or reviewed exemptions. Open issues require reviewed deferral. Engine and runtime features require a live-server case.
 

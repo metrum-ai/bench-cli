@@ -188,8 +188,7 @@ mapping with `{"exemption":{"reviewer":"REVIEWER","reason":"SPECIFIC REASON"}}`.
 An open milestone issue blocks freeze, even when it already has planned cases.
 If reviewers defer the issue beyond this release, record their decision as
 `{"deferral":{"reviewer":"REVIEWER","reason":"SPECIFIC REASON"}}` in place of
-its mapping. Refresh the export after issues close. The checked-in v1.10.0
-planning export records three open issues and blocks freeze.
+its mapping. Refresh the export after issues close. The v1.10.0 export records all nine closed milestone issues.
 Reviewers verify export completeness, classification, image choice and criteria
 at freeze. The offline check uses the supplied files without querying GitHub.
 

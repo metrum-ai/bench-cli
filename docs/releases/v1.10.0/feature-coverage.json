@@ -101,6 +101,16 @@
           "criteria": "Serve the pinned image model with the production Omni image, decode generated artifacts and verify runtime provenance."
         }
       }
+    },
+    "576": {
+      "surface": "harness",
+      "cases": {
+        "BC-REL-001": {
+          "runtime": "Python certification harness",
+          "image": null,
+          "criteria": "test_selection.py::test_retired_integration_case_is_never_selected_or_accepted verifies that selection excludes retired BC-INTEG-001 and the results validator rejects every result row for it, including PASS and N/A. BC-SCHEMA-002 is judged solely on the CLI contract."
+        }
+      }
     }
   }
 }
