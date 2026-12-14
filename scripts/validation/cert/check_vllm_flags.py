@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Metrum AI, Inc.
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the pinned serving CLI's argument parser without starting a server."""
+import json
 import os
 from importlib.metadata import version
 from pathlib import Path
@@ -32,14 +33,15 @@ def verify():
         args = parser.parse_args([spec['model'], *spec['args']])
         validate_parsed_serve_args(args)
         check_values(args, expected)
+    g5_limit = json.loads(Path(__file__).with_name('hybrid-serving-pins.json').read_text())['max_num_seqs']['G5']
     for tool in ('hermes', 'qwen3_xml'):
         args = parser.parse_args(['--reasoning-parser', 'qwen3', '--enable-auto-tool-choice',
                                   '--tool-call-parser', tool, '--no-enable-prefix-caching',
-                                  '--gpu-memory-utilization', '0.45', '--max-num-seqs', '128'])
+                                  '--gpu-memory-utilization', '0.45', '--max-num-seqs', str(g5_limit)])
         validate_parsed_serve_args(args)
         check_values(args, {'reasoning_parser': 'qwen3', 'enable_auto_tool_choice': True,
                             'tool_call_parser': tool, 'enable_prefix_caching': False,
-                            'gpu_memory_utilization': 0.45, 'max_num_seqs': 128})
+                            'gpu_memory_utilization': 0.45, 'max_num_seqs': g5_limit})
         if tool not in ToolParserManager.list_registered():
             raise ValueError(f'unregistered tool parser: {tool}')
     perf = parser.parse_args(['--max-model-len', '16384', '--max-num-seqs', '128',

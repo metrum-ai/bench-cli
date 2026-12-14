@@ -95,7 +95,8 @@ class ManifestTests(unittest.TestCase):
         self.manifest["lanes"]["R"] = config.copy()
         self.manifest["lanes"]["G1"] = config.copy()
         self.manifest["lanes"]["G4"] = config.copy()
-        self.manifest["lanes"]["G5"] = config.copy()
+        self.manifest["lanes"]["G5"] = {**config, "server_flags": ["--reasoning-parser", "qwen3",
+                                                                    "--no-enable-prefix-caching", "--max-num-seqs", "2"]}
         strategic = self.root / "metrum-ai-bench-cli-strategic"
         strategic.write_text("binary")
         strategic.chmod(0o755)
@@ -106,6 +107,10 @@ class ManifestTests(unittest.TestCase):
         manifest_tool.load_manifest(self.path, "G4", self.candidate, self.baseline, "0")
         manifest_tool.load_manifest(self.path, "G5", self.candidate, self.baseline, "0")
         manifest_tool.load_manifest(self.path, "G6", self.candidate, self.baseline, "0")
+        self.manifest["lanes"]["G5"]["server_flags"] = config["server_flags"]
+        self.path.write_text(json.dumps(self.manifest))
+        with self.assertRaisesRegex(ValueError, "G5 hybrid Mamba"):
+            manifest_tool.load_manifest(self.path, "G5", self.candidate, self.baseline, "0")
         self.manifest["lanes"]["G6"]["strategic_binary"]["sha256"] = "0" * 64
         self.path.write_text(json.dumps(self.manifest))
         with self.assertRaises(ValueError):
