@@ -29,7 +29,7 @@ class NativeLaneTests(unittest.TestCase):
         self.hash = manifest_tool.sha256_file(self.bin)
         self.config = {"image": IMAGE, "model": "Qwen/Qwen3.8-27B-FP8", "revision": 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81', "port": 12345,
                        "owner": "fixture", "evidence_link": "fixture", "proxy_port": 1024,
-                       "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3"], "prompt_sets": {"default": {"path": str(self.bin), "sha256": self.hash}},
+                       "server_flags": ["--no-enable-prefix-caching", "--reasoning-parser", "qwen3", "--max-num-seqs", "128"], "prompt_sets": {"default": {"path": str(self.bin), "sha256": self.hash}},
                        "mode": "native", "native": {"engine": "vllm", "version": "1.0"}}
         self.manifest = self.root / "lane.json"
 

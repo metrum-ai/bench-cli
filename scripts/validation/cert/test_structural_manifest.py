@@ -17,7 +17,7 @@ class StructuralManifestTests(unittest.TestCase):
         binary = manifest_tool.sha256_file('/bin/true')
         self.config = {'image': 'synthetic/image@sha256:' + '0' * 64, 'model': 'Qwen/Qwen3.8-27B-FP8',
                        'revision': 'c3a462cc3d38cf351f3b26cbd763469eeb74ef81', 'port': 19001, 'proxy_port': 19002,
-                       'server_flags': ['--reasoning-parser', 'qwen3', '--no-enable-prefix-caching'],
+                       'server_flags': ['--reasoning-parser', 'qwen3', '--no-enable-prefix-caching', "--max-num-seqs", "128"],
                        'owner': 'fixture', 'evidence_link': 'fixture',
                        'prompt_sets': {'default': {'generated_input': 'prompts'}}}
         self.data = {'candidate_sha': 'a' * 40, 'candidate_binary_sha256': binary,

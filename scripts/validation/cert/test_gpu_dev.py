@@ -51,7 +51,7 @@ class ManifestTests(unittest.TestCase):
                          "baseline_binary_sha256": digest(self.baseline),
                          "lanes": {"L1": {"image": "example/image@sha256:" + "b" * 64,
                                            "model": "Qwen/Qwen3.8-27B", "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
-                                           "port": 8001, "server_flags": ["--max-model-len", "4096"],
+                                           "port": 8001, "server_flags": ["--max-model-len", "4096", "--max-num-seqs", "128"],
                                            "sut_overlay": {"path": str(self.sut), "sha256": digest(self.sut)},
                                            "prompt_binary": {"path": str(self.helper), "sha256": digest(self.helper)},
                                            "owner": "tester", "evidence_link": "https://example.test/run",
@@ -67,10 +67,31 @@ class ManifestTests(unittest.TestCase):
         _, config = self.load()
         self.assertEqual(8001, config["port"])
 
+    def test_hybrid_lanes_require_an_explicit_sequence_limit(self):
+        template = self.manifest["lanes"]["L1"]
+        models = {
+            "Qwen/Qwen3.8-27B-FP8": ("D", "G1", "G2", "G3", "G4", "G5", "G6", "R"),
+            "Qwen/Qwen3.8-27B": ("L1", "P1"),
+            "nvidia/Qwen3.8-27B-NVFP4": ("P2",),
+        }
+        for model, lanes in models.items():
+            for lane in lanes:
+                config = {**template, "model": model}
+                if model.endswith("-FP8"):
+                    config["revision"] = "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
+                self.manifest["lanes"][lane] = config
+                for flags in ([], ["--max-num-seqs"], ["--max-num-seqs=256"],
+                              ["--max-num-seqs", "128", "--max_num_seqs=256"]):
+                    with self.subTest(lane=lane, flags=flags):
+                        config["server_flags"] = flags
+                        self.path.write_text(json.dumps(self.manifest))
+                        with self.assertRaisesRegex(ValueError, "hybrid Mamba"):
+                            manifest_tool.load_manifest(self.path, lane, self.candidate, self.baseline, "0")
+
     def test_reasoning_lane_requires_proxy_and_pinned_strategic(self):
         config = self.manifest["lanes"]["L1"].copy()
         config.update({"model": "Qwen/Qwen3.8-27B-FP8", "revision": "c3a462cc3d38cf351f3b26cbd763469eeb74ef81",
-                       "proxy_port": 8111, "server_flags": ["--reasoning-parser", "qwen3", "--no-enable-prefix-caching"]})
+                       "proxy_port": 8111, "server_flags": ["--reasoning-parser", "qwen3", "--no-enable-prefix-caching", "--max-num-seqs", "128"]})
         self.manifest["lanes"]["R"] = config.copy()
         self.manifest["lanes"]["G1"] = config.copy()
         self.manifest["lanes"]["G4"] = config.copy()

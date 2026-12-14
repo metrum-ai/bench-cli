@@ -1,0 +1,17 @@
+{
+  "$comment": "Copyright (c) 2026 Metrum AI, Inc. SPDX-License-Identifier: Apache-2.0",
+  "release": "v1.10.0",
+  "max_num_seqs": {
+    "D": 128,
+    "G1": 128,
+    "G2": 128,
+    "G3": 128,
+    "G4": 128,
+    "G5": 128,
+    "G6": 128,
+    "R": 128,
+    "L1": 128,
+    "P1": 128,
+    "P2": 128
+  }
+}

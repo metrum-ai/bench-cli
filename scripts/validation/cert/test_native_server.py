@@ -63,7 +63,7 @@ def fake_runtime(root):
     helper = root / 'helpers'
     helper.mkdir()
     source = Path(server.__file__).parent
-    for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'native_integrity.sh', 'manifest_tool.py'):
+    for filename in ('native_lane.py', 'native_server.py', 'native_python.sh', 'native_integrity.sh', 'manifest_tool.py', 'hybrid-serving-pins.json'):
         shutil.copy2(source / filename, helper / filename)
     # These fixtures exercise lifecycle and integrity checks. Provide the
     # successful probe executable without requiring a host C compiler.
