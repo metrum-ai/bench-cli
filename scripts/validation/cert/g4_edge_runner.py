@@ -54,7 +54,7 @@ def main():
             if name == 'fallback' and tokenizer is None:
                 raise ValueError('pinned tokenizer configuration missing')
             count = 4
-            cap = 128
+            cap = r_runner.REASONING_ONLY_CAP if name == 'truncated' else 128
             thinking = name == 'truncated'
             fault = 'remove_usage' if name in ('missing', 'fallback') else None
             extra = ['--stop-after-seconds', '0'] if name == 'empty' else []
