@@ -16,6 +16,12 @@ import r_runner
 import result_writer
 
 
+def token_cap(mode):
+    if mode in ("nonlength_finish", "duplicate_finish"):
+        return r_runner.REASONING_ONLY_CAP
+    return 4096 if mode == "adequate" else 128
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("out", "candidate", "baseline", "manifest", "prompt"):
@@ -30,7 +36,7 @@ def main():
     cells, errors = {}, []
     for mode in ("short", "adequate", "remove_output", "remove_finish_and_done", "nonlength_finish", "duplicate_finish"):
         try:
-            count, cap = 8, 4096 if mode == "adequate" else 128
+            count, cap = 8, token_cap(mode)
             fault = None if mode in ("short", "adequate") else mode
             flags = ["--fail-on-error"] if fault in ("remove_output", "remove_finish_and_done", "nonlength_finish") else []
             data, trace, code, _ = r_runner.run_cell(args, f"g2-terminal-{mode}", args.candidate, count, cap, True, flags,
