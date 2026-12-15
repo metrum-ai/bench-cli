@@ -453,6 +453,7 @@ jobs:
           npm ci
           make build VERSION="${version}"
           make build-latest VERSION="${version}"
+          python3 ../scripts/check_docs_schema_links.py "${version}"
           make package VERSION="${version}" \
             DOCS_LATEST_VERSION="${version}" \
             DOCS_RELEASE_VERSIONS="${all_tags} ${version}"
