@@ -11,6 +11,7 @@ from pathlib import Path
 import g4_edge_checks
 import gpu010_builds
 import manifest_tool
+from reasoning_caps import edge_token_cap
 import r_runner
 import result_writer
 
@@ -54,7 +55,7 @@ def main():
             if name == 'fallback' and tokenizer is None:
                 raise ValueError('pinned tokenizer configuration missing')
             count = 4
-            cap = r_runner.REASONING_ONLY_CAP if name == 'truncated' else 128
+            cap = edge_token_cap(name)
             thinking = name == 'truncated'
             fault = 'remove_usage' if name in ('missing', 'fallback') else None
             extra = ['--stop-after-seconds', '0'] if name == 'empty' else []

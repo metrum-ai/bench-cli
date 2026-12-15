@@ -5,6 +5,7 @@
 import json
 import os
 from pathlib import Path
+from reasoning_caps import edge_token_cap
 import build_roles
 from execution_evidence import digest
 
@@ -71,7 +72,7 @@ def validate_record(manifest, record, out):
         if (not isinstance(command, list) or not command or not all(isinstance(s, str) for s in command)
                 or Path(command[0]).resolve() != binary):
             raise ValueError('GPU010 raw command does not use its per-cell build')
-        required_flags = {'--num-requests': '4', '--concurrency': '1', '--max-tokens': '128'}
+        required_flags = {'--num-requests': '4', '--concurrency': '1', '--max-tokens': str(edge_token_cap(name))}
         if name == 'fallback':
             required_flags['--tokenizer'] = manifest['tokenizer']['path']
         elif '--tokenizer' in command:
