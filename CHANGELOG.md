@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Document MCP client setup for any stdio-capable agent, and how agents read all-smi hardware state alongside the bench-cli MCP server.
+
 ## [1.10.0]
 
 - Embed the verified source commit in packaged binaries. JSON environment metadata and Parquet provenance report the same Git SHA.

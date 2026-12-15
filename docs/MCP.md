@@ -40,17 +40,16 @@ Use `llm` for streaming chat, `vlm` for streaming image-and-text requests, `asr`
 
 ## Agent Skill
 
-The release archive and repository include the benchmark workflow at `skills/bench-cli/SKILL.md`. Install the `bench-cli` directory in your client's skills directory alongside the MCP configuration. The skill covers plan confirmation, polling, cancellation, telemetry and report interpretation.
+The release archive and repository include the benchmark workflow at `skills/bench-cli/SKILL.md`. It follows the open Agent Skills format (a directory with a `SKILL.md` file), which many coding agents load. Copy the `bench-cli` directory into the skills location your agent documents, alongside its MCP configuration. Agents without skill support can read the same file as instructions, for example from `AGENTS.md`. The skill covers plan confirmation, polling, cancellation, telemetry and report interpretation.
 
 ## Connect a client
 
-Register a local stdio server with Claude Code:
+Any MCP client that launches local stdio servers can run the server. Configure it with:
 
-```sh
-claude mcp add --transport stdio bench -- /absolute/path/metrum-ai-bench-cli mcp --config /absolute/path/bench-mcp.json
-```
+- command: `/absolute/path/metrum-ai-bench-cli`
+- arguments: `mcp`, `--config`, `/absolute/path/bench-mcp.json`
 
-For Claude Desktop, add the executable and arguments to the desktop configuration and restart the application:
+Clients that use the common `mcpServers` JSON layout, such as Claude Desktop, accept:
 
 ```json
 {
@@ -62,6 +61,22 @@ For Claude Desktop, add the executable and arguments to the desktop configuratio
   }
 }
 ```
+
+Several agent CLIs can register the server from the command line:
+
+```sh
+# Codex
+codex mcp add bench -- /absolute/path/metrum-ai-bench-cli mcp --config /absolute/path/bench-mcp.json
+
+# Claude Code
+claude mcp add --transport stdio bench -- /absolute/path/metrum-ai-bench-cli mcp --config /absolute/path/bench-mcp.json
+```
+
+For other clients, enter the same command and arguments where their documentation describes local or stdio MCP servers. Restart the client after changing its configuration.
+
+## Hardware telemetry from all-smi
+
+The bench-cli server reports hardware measurements captured during a run. To capture GPU metrics, run `all-smi api` on the benchmark host and add its `/metrics` endpoint to the workload's `telemetry` file. [Run telemetry](TELEMETRY.md) describes the file. Then use `query_telemetry` and the `telemetry.ndjson` resource. The bench-cli server does not read live hardware state. Agents with a shell on the benchmark host can run `all-smi snapshot --format json` for a one-shot reading, or `all-smi record` for a time series. See the [all-smi releases](https://github.com/metrum-ai/all-smi/releases) and its [snapshot and recording guide](https://github.com/metrum-ai/all-smi/blob/main/docs/recording-and-scripting.md).
 
 ## Tools
 
