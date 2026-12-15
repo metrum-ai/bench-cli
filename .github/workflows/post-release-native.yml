@@ -38,3 +38,17 @@ jobs:
           sed '/^selftest: ok$/d' selftest | jq -e '.git_sha == "857afa726c25d6552d5ed47fbbe0d9f7eadb5497" and .package_version == "1.10.0"'
           "$root/bin/dummy-model-server" -h > dummy-help 2>&1 || true
           grep -qi 'Listen port' dummy-help
+  public-crate-install:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install locked v1.10.0 from the public registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_HOME="$RUNNER_TEMP/empty-cargo" CARGO_TARGET_DIR="$RUNNER_TEMP/build"
+          cargo install --registry crates-io --locked --version '=1.10.0' --root "$RUNNER_TEMP/installed" metrum-ai-bench-cli
+          cli="$RUNNER_TEMP/installed/bin/metrum-ai-bench-cli"
+          "$cli" --version | tee version.txt
+          grep -Fx 'metrum-ai-bench-cli 1.10.0' version.txt
+          "$cli" selftest | tee selftest.txt
+          grep -Fx 'selftest: ok' selftest.txt
