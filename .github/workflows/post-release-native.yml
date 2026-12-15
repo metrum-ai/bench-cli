@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Metrum AI, Inc.
+# SPDX-License-Identifier: Apache-2.0
+name: Published v1.10.0 native archive checks
+on:
+  push:
+    branches: [cert/published-v1.10.0]
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
+          - {runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
+          - {runner: macos-15-intel, target: x86_64-apple-darwin}
+          - {runner: macos-15, target: aarch64-apple-darwin}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Download and execute published archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="metrum-ai-bench-cli-v1.10.0-$TARGET"
+          gh release download v1.10.0 -R metrum-ai/bench-cli -p "$root.tar.gz" -p "$root.tar.gz.sha256"
+          shasum -a 256 -c "$root.tar.gz.sha256"
+          tar xzf "$root.tar.gz"
+          cli="$root/bin/metrum-ai-bench-cli"
+          test "$("$cli" --version)" = "metrum-ai-bench-cli 1.10.0"
+          "$cli" --help > cli-help
+          grep -qi benchmark cli-help
+          "$cli" selftest > selftest
+          grep -Fx 'selftest: ok' selftest
+          sed '/^selftest: ok$/d' selftest | jq -e '.git_sha == "857afa726c25d6552d5ed47fbbe0d9f7eadb5497" and .package_version == "1.10.0"'
+          "$root/bin/dummy-model-server" -h > dummy-help 2>&1 || true
+          grep -qi 'Listen port' dummy-help
