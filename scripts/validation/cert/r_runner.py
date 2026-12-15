@@ -22,11 +22,6 @@ import result_writer
 ROOT = Path(__file__).resolve().parents[3]
 
 
-# Answer-producing Qwen3.8-27B streams used at least 10 reasoning tokens in the
-# captured terminal and all-truncated cells. End these streams inside reasoning.
-REASONING_ONLY_CAP = 2
-
-
 def run_cell(args, label, binary, count, cap, thinking, extra, concurrency=16, fault=None, field_reported=False,
              fault_request=None, delay_request=None, delay_seconds=0, request_timeout=600, streaming=True, record_identity=False):
     if field_reported and (count != 64 or cap != 512 or thinking is not True or extra or concurrency != 16 or fault is not None or fault_request is not None or delay_request is not None or request_timeout != 600 or not streaming):

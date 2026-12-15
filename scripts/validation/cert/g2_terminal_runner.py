@@ -12,13 +12,14 @@ import g2_terminal_checks
 import g3_runner
 import manifest_tool
 import r_checks
+from reasoning_caps import REASONING_ONLY_CAP
 import r_runner
 import result_writer
 
 
 def token_cap(mode):
     if mode in ("nonlength_finish", "duplicate_finish"):
-        return r_runner.REASONING_ONLY_CAP
+        return REASONING_ONLY_CAP
     return 4096 if mode == "adequate" else 128
 
 

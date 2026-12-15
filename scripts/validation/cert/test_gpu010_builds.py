@@ -77,7 +77,7 @@ class GPU010BuildTests(unittest.TestCase):
                 Path(str(prefix) + suffix).write_text(json.dumps(value))
             write('build.json', proof)
             write('outcome.json', {'exit_code': 0})
-            command = [str(binary), '--num-requests', '4', '--concurrency', '1', '--max-tokens', '128']
+            command = [str(binary), '--num-requests', '4', '--concurrency', '1', '--max-tokens', '2' if name == 'truncated' else '128']
             if name == 'fallback':
                 command += ['--tokenizer', self.manifest['tokenizer']['path']]
             if name == 'empty':
@@ -111,6 +111,18 @@ class GPU010BuildTests(unittest.TestCase):
                 gpu010_builds.validate_record(self.manifest, bad, out)
             with patch('g4_edge_checks.check_cell', side_effect=ValueError('unchanged criterion fails')), self.assertRaises(ValueError):
                 gpu010_builds.validate_record(self.manifest, record, out)
+
+    def test_postrun_rejects_wrong_cell_cap(self):
+        out, record = self.synthetic_record()
+        for name, wrong in [('truncated', '128'), ('missing', '2')]:
+            path = out / f'evidence/g4-edge-{name}-command.json'
+            saved = path.read_text()
+            command = json.loads(saved)
+            command[command.index('--max-tokens') + 1] = wrong
+            path.write_text(json.dumps(command))
+            with self.subTest(cell=name), patch('g4_edge_checks.check_cell', return_value={'SYNTHETIC_REPLAY_MOCK_ONLY': True}), self.assertRaisesRegex(ValueError, 'fixed cell configuration'):
+                gpu010_builds.validate_record(self.manifest, record, out)
+            path.write_text(saved)
 
     def test_postrun_rejects_swapped_fallback_command_and_proof(self):
         out, record = self.synthetic_record()
