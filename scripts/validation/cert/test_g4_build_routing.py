@@ -40,7 +40,7 @@ class G4BuildRoutingTests(unittest.TestCase):
             name = label.removeprefix('g4-edge-')
             self.assertEqual(binary, self.variant if name == 'fallback' else args.candidate)
             self.assertEqual(json.loads((self.evidence / (label + '-build.json')).read_text()), proofs[name])
-            self.assertEqual((count, cap, kwargs['concurrency']), (4, 128, 1))
+            self.assertEqual((count, cap, kwargs['concurrency']), (4, 2 if name == 'truncated' else 128, 1))
             self.assertEqual(thinking, name == 'truncated')
             self.assertEqual(kwargs['fault'], 'remove_usage' if name in ('missing', 'fallback') else None)
             self.assertEqual('--tokenizer' in extra, name == 'fallback')

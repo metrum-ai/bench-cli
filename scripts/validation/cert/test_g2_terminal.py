@@ -7,9 +7,15 @@ import unittest
 
 import fault_transform
 import g2_terminal_checks
+import g2_terminal_runner
 
 
 class TerminalChecksTests(unittest.TestCase):
+    def test_caps_for_terminal_cells(self):
+        expected = {"short": 128, "adequate": 4096, "remove_output": 128,
+                    "remove_finish_and_done": 128, "nonlength_finish": 2, "duplicate_finish": 2}
+        self.assertEqual({mode: g2_terminal_runner.token_cap(mode) for mode in expected}, expected)
+
     def fixture(self, mode):
         frames = [b'data: {"choices":[{"index":0,"delta":{"reasoning_content":"real"}}]}\n\n',
                   b'data: {"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}\n\n',
