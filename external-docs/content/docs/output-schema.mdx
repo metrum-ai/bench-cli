@@ -6,6 +6,8 @@ sidebar_position: 5
 ---
 <!-- Copyright (c) 2026 Metrum AI, Inc. -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
 # Output schema
 
 Each line in `--data-log` is a complete JSON object and carries
@@ -202,16 +204,16 @@ For Apache Iceberg, first create an Iceberg table in the consumer's Spark catalo
 
 ### Column manifests
 
-- [cross_run columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/cross_run.json)
-- [provenance columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/provenance.json)
-- [request columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/request.json)
-- [sse_trace columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/sse_trace.json)
-- [strategic_points columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_points.json)
-- [strategic_report columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_report.json)
-- [strategic_requests columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/strategic_requests.json)
-- [summary columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/summary.json)
-- [sut columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/sut.json)
-- [telemetry columns](https://docs.metrum.ai/metrum-ai-bench-cli/schemas/parquet/telemetry.json)
+- <a href={useBaseUrl('schemas/parquet/cross_run.json')}>cross_run columns</a>
+- <a href={useBaseUrl('schemas/parquet/provenance.json')}>provenance columns</a>
+- <a href={useBaseUrl('schemas/parquet/request.json')}>request columns</a>
+- <a href={useBaseUrl('schemas/parquet/sse_trace.json')}>sse_trace columns</a>
+- <a href={useBaseUrl('schemas/parquet/strategic_points.json')}>strategic_points columns</a>
+- <a href={useBaseUrl('schemas/parquet/strategic_report.json')}>strategic_report columns</a>
+- <a href={useBaseUrl('schemas/parquet/strategic_requests.json')}>strategic_requests columns</a>
+- <a href={useBaseUrl('schemas/parquet/summary.json')}>summary columns</a>
+- <a href={useBaseUrl('schemas/parquet/sut.json')}>sut columns</a>
+- <a href={useBaseUrl('schemas/parquet/telemetry.json')}>telemetry columns</a>
 
 ## Compare completed workloads
 
