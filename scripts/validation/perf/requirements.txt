@@ -2,5 +2,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Direct dependencies for the performance validation helpers.
 huggingface-hub==2.3.0
-pyarrow==26.0.0
+pyarrow==26.0.1
 PyYAML==6.0.3
